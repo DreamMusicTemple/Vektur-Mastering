@@ -83,6 +83,7 @@ public:
         meters.deEss = wS; meters.plosive = wP; meters.comp = comp.gainReductionDb(); meters.breath = wB;
     }
     double gainReductionDb() const override { return meters.comp; }
+    double responseDb(double hz) const { return eq.responseDb(hz, 0); }
     VocalMeters meters;
 private:
     static double harm(double z) { return 0.55 * z * z / (1 + 0.4 * z * z) + 0.3 * z * z * z / (1 + z * z); }      // second and third harmonic, bounded

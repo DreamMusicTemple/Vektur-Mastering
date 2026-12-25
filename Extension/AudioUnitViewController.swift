@@ -2,16 +2,16 @@ import CoreAudioKit
 import SwiftUI
 import UIKit
 
-/// Principal class of the AUv3 extension: creates the audio unit and hosts the panel.
+/// Principal class of the AUv3 extension: creates the audio unit and hosts the rack.
 public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
     private var audioUnit: MasteringAudioUnit?
-    private var hosting: UIHostingController<TestPanel>?
-    private var model: PanelModel?
+    private var hosting: UIHostingController<RackView>?
+    private var model: RackModel?
 
     public override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        preferredContentSize = CGSize(width: 720, height: 900)
+        preferredContentSize = CGSize(width: 1024, height: 900)
         installPanel()
     }
     /// Called by the host, often off the main thread.
@@ -32,8 +32,8 @@ public class AudioUnitViewController: AUViewController, AUAudioUnitFactory {
 
     private func installPanel() {
         guard let au = audioUnit, hosting == nil else { return }
-        let m = PanelModel(audioUnit: au)
-        let host = UIHostingController(rootView: TestPanel(model: m, meters: m.meters))
+        let m = RackModel(audioUnit: au)
+        let host = UIHostingController(rootView: RackView(model: m))
         host.view.backgroundColor = .black
         addChild(host)
         host.view.frame = view.bounds

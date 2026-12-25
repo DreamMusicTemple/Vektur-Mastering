@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Standalone audio: a looping file or a generated beat, through the same audio unit class the plug-in uses.
 @MainActor final class AudioHost: ObservableObject {
-    @Published var model: PanelModel?
+    @Published var model: RackModel?
     @Published var playing = false
     @Published var message = "Starting..."
     private let engine = AVAudioEngine()
@@ -36,7 +36,7 @@ import SwiftUI
     private func attach(_ unit: AVAudioUnit?, _ error: Error?) {
         guard let unit, let au = unit.auAudioUnit as? MasteringAudioUnit else { message = "The audio engine could not start: \(error?.localizedDescription ?? "unknown error")"; return }
         effect = unit; engine.attach(player); engine.attach(unit)
-        model = PanelModel(audioUnit: au); model?.setVisible(true)
+        model = RackModel(audioUnit: au); model?.setVisible(true)
         useTestBeat()
     }
     func useTestBeat() { load(Self.testBeat(), "Built-in test beat") }

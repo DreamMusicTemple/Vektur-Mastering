@@ -9,7 +9,8 @@
 #include "Vocal.hpp"
 namespace vm {
 struct Telemetry {
-    std::atomic<float> inPeak[2]{}, outPeak[2]{}, vu{-60}, correlation{0}, matchDb{0}, gr[kModuleCount]{}, bandGr[4]{}, vocalGr[4]{}, choirHz{0};
+    static constexpr int kScope = 512;
+    std::atomic<float> inPeak[2]{}, outPeak[2]{}, vu{-60}, correlation{0}, matchDb{0}, gr[kModuleCount]{}, bandGr[4]{}, vocalGr[4]{}, choirHz{0}, modPeak[kModuleCount][2]{}, scope[2][kScope]{}; std::atomic<uint32_t> scopePos{0};
     std::atomic<int> phaseWarning{0}; std::atomic<uint32_t> recoveries{0};
 };
 class Rack {
@@ -79,6 +80,7 @@ private:
         for (int i = 0; i < n; i++) { if (w.warm > 0) w.warm--; else w.mix = clampd(w.mix + (on ? st : -st), 0, 1); L[i] = dl[i] + (L[i] - dl[i]) * w.mix; R[i] = dr[i] + (R[i] - dr[i]) * w.mix; }
         if (!on && w.mix <= 0) w.running = false;
     }
+    void peakOf(int id, const double* L, const double* R, int n) { const float k = (float)std::exp(-n / (0.25 * sr)); float a = telemetry.modPeak[id][0].load(std::memory_order_relaxed) * k, b = telemetry.modPeak[id][1].load(std::memory_order_relaxed) * k; if (wrap[id].mix > 0) for (int i = 0; i < n; i++) { a = std::max(a, (float)std::fabs(L[i])); b = std::max(b, (float)std::fabs(R[i])); } telemetry.modPeak[id][0].store(a, std::memory_order_relaxed); telemetry.modPeak[id][1].store(b, std::memory_order_relaxed); }
     void slice(const float* il, const float* ir, float* ol, float* orr, int n, float* pi, float* po) {
         // structural changes (order, quality, look-ahead) happen inside a short fade
         const uint64_t oq = orderReq.load(std::memory_order_relaxed); const int q = (int)getParameter(gQuality); const double lk = getParameter(mLimiter * 100 + Limiter::Lookahead);
@@ -95,10 +97,10 @@ private:
             const double g = inG.next(), m = mono.next(), mid = 0.5 * (l + r); l += (mid - l) * m; r += (mid - r) * m; L[i] = l * g * bl.next(); R[i] = r * g * br.next(); }
         // Sends reach the reverb 32 frames late wherever it sits in the order, so moving modules never changes the timing.
         double sv[2][kSlice] = {}, sc[2][kSlice] = {}, ex[2][kSlice]; for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) ex[c][i] = sendRing[c][(sendPos + i) & (2 * kSlice - 1)]; voc.sendL = sv[0]; voc.sendR = sv[1]; cho.sendL = sc[0]; cho.sendR = sc[1]; rev.extL = ex[0]; rev.extR = ex[1];
-        for (int i = 0; i < kMovable; i++) runModule(order[i], L, R, n);
+        for (int i = 0; i < kMovable; i++) { runModule(order[i], L, R, n); peakOf(order[i], L, R, n); }
         for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) sendRing[c][(sendPos + i + kSlice) & (2 * kSlice - 1)] = sv[c][i] * wrap[mVocal].mix + sc[c][i] * wrap[mChoir].mix; sendPos = (sendPos + n) & (2 * kSlice - 1);
         for (int i = 0; i < n; i++) { const double g = outG.next(); L[i] *= g; R[i] *= g; }
-        runModule(mLimiter, L, R, n);
+        runModule(mLimiter, L, R, n); peakOf(mLimiter, L, R, n);
         bool bad = false; for (int i = 0; i < n; i++) if (!std::isfinite(L[i] + R[i])) bad = true;
         if (bad) { applyStructure(); telemetry.recoveries.fetch_add(1, std::memory_order_relaxed); std::fill(L, L + n, 0.0); std::fill(R, R + n, 0.0); }
         mOut.process(L, R, n); corr.process(L, R, n);
@@ -112,11 +114,12 @@ private:
             if (hb >= 1) { l = dl[i]; r = dr[i]; } else { l += (dl[i] - l) * hb; r += (dr[i] - r) * hb; }   // full bypass is the input itself, no arithmetic
             l *= master; r *= master;
             vu += (0.5 * (l * l + r * r) - vu) * av;
+            if ((++scopeSkip & 7) == 0) { const uint32_t k = telemetry.scopePos.load(std::memory_order_relaxed); telemetry.scope[0][k & (Telemetry::kScope - 1)].store((float)l, std::memory_order_relaxed); telemetry.scope[1][k & (Telemetry::kScope - 1)].store((float)r, std::memory_order_relaxed); telemetry.scopePos.store(k + 1, std::memory_order_relaxed); }
             if (orr) { ol[i] = (float)l; orr[i] = (float)r; } else ol[i] = (float)(0.5 * (l + r));
             po[0] = std::max(po[0], (float)std::fabs(l)); po[1] = std::max(po[1], (float)std::fabs(r));
         }
     }
-    double sr = 48000, dcA = 0, dx[2] = {}, dy[2] = {}, master = 1, cm = 0, hb = 0, match = 0, vu = 0, look = 3, negTime = 0, sendRing[2][2 * kSlice] = {}; int sendPos = 0, quality = 1, settle = 0, order[kMovable], slot[kAddresses]; bool ready = false;
+    double sr = 48000, dcA = 0, dx[2] = {}, dy[2] = {}, master = 1, cm = 0, hb = 0, match = 0, vu = 0, look = 3, negTime = 0, sendRing[2][2 * kSlice] = {}; int sendPos = 0, scopeSkip = 0, quality = 1, settle = 0, order[kMovable], slot[kAddresses]; bool ready = false;
     std::atomic<double> val[kAddresses]; std::atomic<uint64_t> orderReq{0}; std::atomic<bool> hostBypass{false};
     Equaliser eq; Compressor comp; VariMu vmu; Multiband mb; Heat heat; Transient trans; Smash smash; Clipper clip; StereoField st; Limiter lim; Reverb rev; Vocal voc; Choir cho;
     Module* mods[kModuleCount] = {nullptr, &eq, &comp, &vmu, &mb, &heat, &trans, &smash, &clip, &st, &lim, nullptr, &rev, &voc, &cho};

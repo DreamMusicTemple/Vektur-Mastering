@@ -45,6 +45,8 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
 
 @implementation VMBridge {
     std::unique_ptr<RenderState> _state;
+    std::unique_ptr<vm::Equaliser> _uiEq;      // a second copy for drawing curves, so the display never touches the audio thread
+    std::unique_ptr<vm::Vocal> _uiVocal;
 }
 - (instancetype)init {
     if ((self = [super init])) { _state = std::make_unique<RenderState>(); }
@@ -154,9 +156,27 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
     vm::LoudnessMeter &l = _state->rack.outputLoudness();
     m.momentary = l.momentary.load(r); m.shortTerm = l.shortTerm.load(r); m.integrated = l.integrated.load(r); m.range = l.range.load(r); m.truePeak = l.truePeakDb.load(r); m.samplePeak = l.samplePeakDb.load(r); m.crest = l.crestDb.load(r);
     for (int i = 0; i < 4; i++) m.vocalReduction[i] = t.vocalGr[i].load(r);
+    for (int i = 0; i < vm::kModuleCount; i++) for (int c = 0; c < 2; c++) m.modulePeak[i][c] = t.modPeak[i][c].load(r);
     m.choirHz = t.choirHz.load(r);
     m.phaseWarning = t.phaseWarning.load(r); m.recoveries = (int)t.recoveries.load(r);
     return m;
+}
+- (void)responseOfModule:(NSInteger)module path:(NSInteger)path frequencies:(const float *)hz count:(NSInteger)count into:(float *)db {
+    double p[80] = {}, l[4] = {}, r[4] = {};
+    for (int k = 0; k < 80; k++) p[k] = _state->rack.getParameter((int)module * 100 + k);
+    if (module == vm::mVocal) {
+        if (!_uiVocal) { _uiVocal = std::make_unique<vm::Vocal>(); _uiVocal->prepare(48000); }
+        _uiVocal->reset(); _uiVocal->update(p, 0); _uiVocal->process(l, r, 4);
+        for (NSInteger i = 0; i < count; i++) db[i] = (float)_uiVocal->responseDb(hz[i]);
+    } else {
+        if (!_uiEq) { _uiEq = std::make_unique<vm::Equaliser>(); _uiEq->prepare(48000); }
+        _uiEq->reset(); _uiEq->update(p, 0); _uiEq->process(l, r, 4);
+        for (NSInteger i = 0; i < count; i++) db[i] = (float)_uiEq->responseDb(hz[i], (int)path);
+    }
+}
+- (void)scopeLeft:(float *)left right:(float *)right count:(NSInteger)count {
+    vm::Telemetry &t = _state->rack.telemetry; const uint32_t end = t.scopePos.load(std::memory_order_relaxed); const uint32_t m = vm::Telemetry::kScope - 1;
+    for (NSInteger i = 0; i < count; i++) { const uint32_t k = (end - (uint32_t)count + (uint32_t)i) & m; left[i] = t.scope[0][k].load(std::memory_order_relaxed); right[i] = t.scope[1][k].load(std::memory_order_relaxed); }
 }
 - (void)resetLoudness { _state->rack.outputLoudness().requestReset(); }
 @end
