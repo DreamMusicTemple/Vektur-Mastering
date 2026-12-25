@@ -114,7 +114,7 @@ struct ChoirPage: View {
         RackUnit(title: "SINGERS", style: .choir) { Flow(spacing: 8 * u) { Group_(model: model, title: "VARIATION", addresses: [1402, 1403, 1404, 1405, 1406], size: 60); Group_(model: model, title: "VOICE", addresses: [1407, 1409, 1418, 1419], size: 60); Group_(model: model, title: "SPACE", addresses: [1420, 1421, 1424, 1426, 1425], size: 60) } }
         RackUnit(title: "CUSTOM HARMONY", style: .choir) { VStack(spacing: 6 * u) { CustomNote(harmony: model[1410]); Flow(spacing: 8 * u) { ForEach(1411..<1415, id: \.self) { a in Picklist(box: model[a], label: "PART \(a - 1410)", width: 130) { model[a].set(Float($0 - 14)); model[1410].set(10) } } } } }
         RackUnit(title: "SINGER LEVELS & POSITIONS", style: .choir) {
-            Flow(spacing: 6 * u) { ForEach(0..<16, id: \.self) { i in VStack(spacing: 6 * u) { Fader(box: model[1427 + i], label: "\(i + 1)", height: 110, capWidth: 34); Knob(box: model[1443 + i], size: 38, showValue: false) }.padding(4 * u) } }
+            VStack(spacing: 6 * u) { ForEach([0, 8], id: \.self) { first in Flow(spacing: 6 * u) { ForEach(first..<(first + 8), id: \.self) { i in VStack(spacing: 6 * u) { Fader(box: model[1427 + i], label: "\(i + 1)", height: 110, capWidth: 34); Knob(box: model[1443 + i], size: 38, showValue: false) }.padding(4 * u) } } } }
         }
     }
 }

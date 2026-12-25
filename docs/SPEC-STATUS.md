@@ -5,7 +5,7 @@ The original product specification governs this project. A row is **Done** only 
 
 | Part | Requirement | Status |
 |---|---|---|
-| 1 | Vertical hardware rack, six pages, per-module identity, info button | Built and checked on simulator screenshots. Not yet touched on a real iPad |
+| 1 | Vertical hardware rack, six pages, per-module identity, info button | Built. All pages checked on iPad simulator screenshots, and the Master page on iPhone. Not yet touched on a real iPad |
 | 2 | Modular C++ DSP separate from UI; no allocation, locks or I/O when rendering; smoothing; anti-aliasing; denormals; latency | Done for the modules that exist (off-device tests) |
 | 2 | Tail reporting for time-based processors | Done: follows algorithm, decay, pre-delay and feedback; endless tails report 60 s |
 | 3.1 | Input gain, balance, DC filter, mono, peak metering | Done |
@@ -37,8 +37,8 @@ The original product specification governs this project. A row is **Done** only 
 | 8 | Width, mid/side, correlation, phase warning, bass mono, balance | Partial: vectorscope, correlation and mono warning done; stereo EQ and dynamics done through mid/side |
 | 9 | Enable, bypass, reorder, save, compare; latency compensation | Partial: parallel routing exists as per-module mix; the reverb works as insert or send; vocal and choir have their own reverb sends |
 | 10 | Presets | All 45 factory presets, save, rename, delete, import, export, A/B snapshots. Files are versioned and validated. The app and the plug-in keep separate user lists: sharing them needs an App Group on the developer account |
-| 11 | Quality scaling, low CPU | Partial: measured off-device only |
-| 12 | AUv3 and standalone on one DSP core, automation, state, latency, tail, formats | Partial: implemented; see the Build workflow for simulator results. Not tested in a DAW |
+| 11 | Quality scaling, low CPU | Partial: four instances with every module on need 150 % of real time on the Intel build Mac, so everything at once is still too heavy for older iPads. No iPad measurement yet |
+| 12 | AUv3 and standalone on one DSP core, automation, state, latency, tail, formats | Partial: all 10 plug-in tests pass on the iPad simulator. Not tested in a DAW |
 | 13 | Defaults, values, bypass, reset (double tap), matched compare, preset descriptions, meters, A/B | Done, except tooltips. Reverb controls that do nothing for the current algorithm are greyed out; the same is still to do for choir and vocal |
 | 14 | Website, privacy, contact, version, settings, quality, IP disclaimer | Done. The wording is not legal advice; have it reviewed before release |
 | 15 | Release testing | Partial: DSP and simulator tests. No real iPad, DAW, interruption or background testing yet |

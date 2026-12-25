@@ -8,7 +8,7 @@ struct MasteringUnit: View {
     var body: some View {
         RackUnit(title: "MASTERING", style: .mastering, meter: 10, expand: { model.page = .mastering }, meters: model.meters) {
             Flow(spacing: 8 * u) {
-                Panel { HStack(spacing: 10 * u) { Knob(box: model[0], label: "INPUT", size: 88); Live(width: 236, height: 122) { LoudnessWindow(meters: model.meters) { model.au.dsp.resetLoudness() } } } }.grow(1.2)
+                Panel { HStack(spacing: 10 * u) { Knob(box: model[0], label: "INPUT", size: 88); Live(width: 206, height: 122) { LoudnessWindow(meters: model.meters) { model.au.dsp.resetLoudness() } } } }.grow(1.2)
                 VStack(spacing: 8 * u) {
                     Live(width: 262, height: 150) { VUMeter(meters: model.meters) }
                     HStack(spacing: 6 * u) {

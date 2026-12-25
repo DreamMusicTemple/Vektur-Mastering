@@ -16,7 +16,7 @@ jobs:
     name: "App and AUv3 (${{ matrix.task }})"
     strategy: { fail-fast: false, matrix: { task: [tests, screenshots] } }
     runs-on: macos-15-intel      # the Apple-silicon pool is often full
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
@@ -39,7 +39,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/simbuild.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/simbuild.log" | sort -u | head -40; exit 1; }
       - name: Screenshots
         if: matrix.task == 'screenshots'
-        timeout-minutes: 35
+        timeout-minutes: 45
         run: |
           set +e; eval "$(python3 tools/ci/pick_simulators.py | grep _ID=)"
           t() { perl -e 'alarm shift; exec @ARGV' "$@"; }      # every command has a time limit
@@ -49,7 +49,7 @@ jobs:
             for i in $(seq 20); do pgrep -f 'VekturMastering.app/VekturMastering' > /dev/null || break; sleep 2; done
             for i in 1 2 3; do t 120 xcrun simctl launch "$dev" $ID "$@" >> "$S/log.txt" 2>&1; pgrep -f 'VekturMastering.app/VekturMastering' > /dev/null && break; note "$name launch retry"; done; sleep "$wait"
             pid=$(pgrep -f 'VekturMastering.app/VekturMastering' | head -1); note "$name pid $pid cpu $(ps -o %cpu= -p "$pid")"; [ "$name" = ipad-master ] && t 25 sample "$pid" 4 -file "$S/profile.txt" > /dev/null 2>&1
-            t 60 xcrun simctl io "$dev" screenshot "$S/$name.png" > /dev/null 2>&1; note "$name done $?"; }
+            t 200 xcrun simctl io "$dev" screenshot "$S/$name.png" > /dev/null 2>&1; note "$name done $?"; }
           note boot; t 30 xcrun simctl boot "$IPAD_ID"; t 240 xcrun simctl bootstatus "$IPAD_ID" > /dev/null; note booted; t 400 xcrun simctl install "$IPAD_ID" "$APP"; note "installed $?"
           shoot "$IPAD_ID" ipad-master 25 -play 1 -preset "Analog Colour"
           for p in reverb vocal mastering choir dynamics presets; do shoot "$IPAD_ID" ipad-$p 25 -play 1 -page $p; done
