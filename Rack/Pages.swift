@@ -30,7 +30,7 @@ struct MasteringPage: View {
         }
         RackUnit(title: "COMPRESSOR", style: .mastering, power: model[1104], meters: model.meters) { HStack(spacing: 8 * u) { Panel { Flow(spacing: 6 * u) { ForEach(200..<212, id: \.self) { AutoControl(box: model[$0]) } } }; ReductionBar(meters: model.meters, read: { $0.reduction(2) }) } }
         RackUnit(title: "VARI-MU", style: .mastering, power: model[1105]) { HStack(spacing: 8 * u) { ReductionDial(meters: model.meters).frame(width: 190 * u, height: 130 * u); Panel { Flow(spacing: 6 * u) { ForEach(300..<308, id: \.self) { AutoControl(box: model[$0]) } } } } }
-        RackUnit(title: "STEREO & INPUT", style: .mastering, power: model[1111]) { Flow(spacing: 8 * u) { Vectorscope(meters: model.meters).grow(0); Group_(model: model, title: "STEREO FIELD", addresses: [900, 901, 902]); Panel { PhaseWindow(meters: model.meters) }.grow(0.3); Group_(model: model, title: "INPUT", addresses: [0, 1, 2, 3]) } }
+        RackUnit(title: "STEREO & INPUT", style: .mastering, power: model[1111]) { Flow(spacing: 8 * u) { Vectorscope(meters: model.meters).grow(0); Group_(model: model, title: "STEREO FIELD", addresses: [900, 901, 902]); Panel { Live(width: 110, height: 90) { PhaseWindow(meters: model.meters) } }.grow(0.3); Group_(model: model, title: "INPUT", addresses: [0, 1, 2, 3]) } }
         RackUnit(title: "LIMITER & OUTPUT", style: .mastering, power: model[1112], meter: 10, meters: model.meters) { HStack(spacing: 8 * u) { Panel { Flow(spacing: 6 * u) { ForEach(Array(1000..<1007) + [1100, 1101], id: \.self) { AutoControl(box: model[$0]) } } }; ReductionBar(meters: model.meters, read: { $0.reduction(10) }) } }
         ChainUnit(model: model)
     }

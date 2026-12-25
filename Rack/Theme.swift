@@ -37,12 +37,18 @@ struct Legend: View {
 struct Flow: Layout {
     struct Grow: LayoutValueKey { static let defaultValue: CGFloat = 1 }
     var spacing: CGFloat = 8
-    private struct Row { var items: [Int] = []; var widths: [CGFloat] = []; var height: CGFloat = 0 }
+    /// Natural sizes and finished rows are remembered until the contents change, so nested panels are measured once.
+    struct Cache { fileprivate var ideal: [CGFloat] = []; fileprivate var rows: [CGFloat: [Row]] = [:] }
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache = Cache() }
+    fileprivate struct Row { var items: [Int] = []; var widths: [CGFloat] = []; var height: CGFloat = 0 }
     /// Breaks into rows on natural widths, shares what is left over, then measures heights at the widths really used.
-    private func rows(_ width: CGFloat, _ s: Subviews) -> [Row] {
+    private func rows(_ width: CGFloat, _ s: Subviews, _ cache: inout Cache) -> [Row] {
+        if let known = cache.rows[width] { return known }
+        if cache.ideal.count != s.count { cache.ideal = s.map { $0.sizeThatFits(.unspecified).width } }
         var out: [Row] = [], row = Row(), used: CGFloat = 0
         for i in s.indices {
-            let w = min(s[i].sizeThatFits(.unspecified).width, width)
+            let w = min(cache.ideal[i], width)
             if !row.items.isEmpty, used + spacing + w > width + 0.5 { out.append(row); row = Row(); used = 0 }
             used += (row.items.isEmpty ? 0 : spacing) + w; row.items.append(i); row.widths.append(w)
         }
@@ -54,16 +60,22 @@ struct Flow: Layout {
                 out[r].height = max(out[r].height, s[out[r].items[k]].sizeThatFits(ProposedViewSize(width: out[r].widths[k], height: nil)).height)
             }
         }
+        cache.rows[width] = out
         return out
     }
-    private func natural(_ s: Subviews) -> CGFloat { s.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * CGFloat(max(0, s.count - 1)) }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width.map { $0.isFinite ? $0 : natural(subviews) } ?? natural(subviews), r = rows(w, subviews)
+    private func natural(_ s: Subviews, _ cache: inout Cache) -> CGFloat {
+        if cache.ideal.count != s.count { cache.ideal = s.map { $0.sizeThatFits(.unspecified).width } }
+        return cache.ideal.reduce(0, +) + spacing * CGFloat(max(0, s.count - 1))
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let w: CGFloat
+        if let p = proposal.width, p.isFinite { w = p } else { w = natural(subviews, &cache) }
+        let r = rows(w, subviews, &cache)
         return CGSize(width: w, height: r.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, r.count - 1)))
     }
-    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         var y = b.minY
-        for row in rows(b.width, subviews) {
+        for row in rows(b.width, subviews, &cache) {
             var x = b.minX
             for (k, i) in row.items.enumerated() {
                 subviews[i].place(at: CGPoint(x: x + row.widths[k] / 2, y: y + row.height / 2), anchor: .center, proposal: ProposedViewSize(width: row.widths[k], height: row.height))
@@ -72,6 +84,13 @@ struct Flow: Layout {
             y += row.height + spacing
         }
     }
+}
+/// Live readouts sit in a fixed space, so a changing number redraws itself and never disturbs the layout around it.
+struct Live<Content: View>: View {
+    var width: CGFloat; var height: CGFloat
+    @Environment(\.u) private var u
+    @ViewBuilder var content: Content
+    var body: some View { Color.clear.frame(minWidth: width * u, idealWidth: width * u, maxWidth: .infinity, minHeight: height * u, idealHeight: height * u, maxHeight: height * u).overlay { content } }
 }
 extension View { func grow(_ g: CGFloat) -> some View { layoutValue(key: Flow.Grow.self, value: g) } }
 

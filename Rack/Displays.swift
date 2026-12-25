@@ -119,9 +119,16 @@ struct Vectorscope: View {
 
 /// Reduction as a falling LED bar, 0 at the top.
 struct ReductionBar: View {
-    @ObservedObject var meters: MeterModel
+    let meters: MeterModel
     let read: (VMMeters) -> Float
     var label = "GR"
+    @Environment(\.u) private var u
+    var body: some View { Live(width: 40, height: 134) { ReductionLeds(meters: meters, read: read, label: label) }.frame(width: 40 * u) }
+}
+private struct ReductionLeds: View {
+    @ObservedObject var meters: MeterModel
+    let read: (VMMeters) -> Float
+    let label: String
     @Environment(\.u) private var u
     var body: some View {
         let v = read(meters.m)
@@ -197,7 +204,7 @@ struct CurveView: View {
 /// Multiband compressor window: transfer curve per band, live reduction, crossovers you can drag.
 struct BandWindow: View {
     let model: RackModel
-    @ObservedObject var meters: MeterModel
+    let meters: MeterModel
     @ObservedObject var bands: ParamBox
     @Binding var selected: Int
     @State private var from: Float = 0

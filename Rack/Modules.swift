@@ -8,15 +8,15 @@ struct MasteringUnit: View {
     var body: some View {
         RackUnit(title: "MASTERING", style: .mastering, meter: 10, expand: { model.page = .mastering }, meters: model.meters) {
             Flow(spacing: 8 * u) {
-                Panel { HStack(spacing: 10 * u) { Knob(box: model[0], label: "INPUT", size: 88); LoudnessWindow(meters: model.meters) { model.au.dsp.resetLoudness() }.frame(minWidth: 228 * u) } }.grow(1.2)
+                Panel { HStack(spacing: 10 * u) { Knob(box: model[0], label: "INPUT", size: 88); Live(width: 236, height: 122) { LoudnessWindow(meters: model.meters) { model.au.dsp.resetLoudness() } } } }.grow(1.2)
                 VStack(spacing: 8 * u) {
-                    VUMeter(meters: model.meters).frame(minWidth: 262 * u, minHeight: 132 * u)
+                    Live(width: 262, height: 150) { VUMeter(meters: model.meters) }
                     HStack(spacing: 6 * u) {
                         ToggleKey(box: model[1103], text: "EQ", width: 44); ToggleKey(box: model[1104], text: "COMP", width: 44); ToggleKey(box: model[1105], text: "VARI-MU", width: 44)
                         ToggleKey(box: model[1107], text: "HEAT", color: .ledAmber, width: 44); ToggleKey(box: model[1109], text: "SMASH", color: .ledAmber, width: 44); ToggleKey(box: model[1112], text: "LIMIT", width: 44)
                     }
                 }.grow(1)
-                Panel { HStack(alignment: .top, spacing: 8 * u) { VStack(spacing: 8 * u) { Knob(box: model[900], label: "WIDTH", size: 70); PhaseWindow(meters: model.meters) }; VStack(spacing: 10 * u) { Knob(box: model[1100], label: "OUTPUT", size: 84); CompareKey(box: model[1102], meters: model.meters) } } }.grow(0.5)
+                Panel { HStack(alignment: .top, spacing: 8 * u) { VStack(spacing: 8 * u) { Knob(box: model[900], label: "WIDTH", size: 70); Live(width: 100, height: 72) { PhaseWindow(meters: model.meters) } }; VStack(spacing: 10 * u) { Knob(box: model[1100], label: "OUTPUT", size: 84); Live(width: 100, height: 46) { CompareKey(box: model[1102], meters: model.meters) } } } }.grow(0.5)
             }
         }
     }
@@ -44,7 +44,7 @@ struct VocalUnit: View {
 /// The vocal display: its keys choose what it shows and edits.
 struct VocalWindow: View {
     let model: RackModel
-    @ObservedObject var meters: MeterModel
+    let meters: MeterModel
     @State private var tab = 1
     @State private var band = 1
     @Environment(\.u) private var u
