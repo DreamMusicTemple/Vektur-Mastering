@@ -184,7 +184,7 @@ struct PowerSwitch: View {
     @Environment(\.style) private var style
     var body: some View {
         Button { box.toggle() } label: {
-            HStack(spacing: 7 * u) { Lamp(on: box.isOn, color: style.accent); Text(box.isOn ? "IN" : "BYPASS").font(.rack(12.5 * u, .bold)).foregroundStyle(box.isOn ? style.accent : Color(white: 0.72)) }
+            HStack(spacing: 7 * u) { Lamp(on: true, color: box.isOn ? Color.ledGreen : Color.ledAmber); Text(box.isOn ? "ON" : "BYPASSED").font(.rack(12.5 * u, .bold)).foregroundStyle(box.isOn ? Color.ledGreen : Color.ledAmber) }
                 .padding(.horizontal, 11 * u).frame(height: max(30 * u, 30))
         }.buttonStyle(KeycapStyle(lit: nil)).accessibilityLabel("\(title.capitalized) power").accessibilityValue(box.isOn ? "On" : "Bypassed")
     }

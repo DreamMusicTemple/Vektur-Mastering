@@ -28,9 +28,12 @@ struct StereoLeds: View {
 struct VUMeter: View {
     @ObservedObject var meters: MeterModel
     @Environment(\.u) private var u
+    /// The level that reads 0 VU, in dBFS (sine reference). Tap the meter to change it: quiet mixes suit -18, loud masters -10 or -8.
+    @AppStorage("vuReference") private var reference = -14
+    static let references = [-18, -14, -12, -10, -8]
     static func fraction(_ vu: Double) -> Double { let lo = pow(10, -20.0 / 20), hi = pow(10, 3.0 / 20); return min(1.04, max(-0.03, (pow(10, vu / 20) - lo) / (hi - lo))) }
     var body: some View {
-        let f = Self.fraction(Double(meters.m.vu) + 18)
+        let f = Self.fraction(Double(meters.m.vu) - Double(reference))
         ZStack {
             RoundedRectangle(cornerRadius: 6 * u).fill(RadialGradient(colors: [Color(red: 1, green: 0.90, blue: 0.60), Color(red: 0.98, green: 0.74, blue: 0.32), Color(red: 0.80, green: 0.50, blue: 0.14)], center: UnitPoint(x: 0.5, y: 0.75), startRadius: 0, endRadius: 190 * u))
             GeometryReader { g in
@@ -44,7 +47,8 @@ struct VUMeter: View {
                         var p = Path(); p.move(to: at(v, r)); p.addLine(to: at(v, r + 8 * u)); c.stroke(p, with: .color(v > 0 ? red : ink), lineWidth: 1.6 * u)
                         if v != -2 && v != 2 { c.draw(Text(v > 0 ? "+\(Int(v))" : "\(Int(v))").font(.rack(14 * u, .bold)).foregroundStyle(v > 0 ? red : ink), at: at(v, r + 18 * u)) }
                     }
-                    c.draw(Text("VU").font(.rack(23 * u, .heavy)).foregroundStyle(ink), at: CGPoint(x: s.width / 2, y: s.height * 0.70))
+                    c.draw(Text("VU").font(.rack(23 * u, .heavy)).foregroundStyle(ink), at: CGPoint(x: s.width / 2, y: s.height * 0.66))
+                    c.draw(Text("0 VU = \(reference) dBFS").font(.rack(10.5 * u, .bold)).foregroundStyle(ink.opacity(0.8)), at: CGPoint(x: s.width / 2, y: s.height * 0.87))
                 }
                 Path { p in p.move(to: CGPoint(x: pivot.x, y: pivot.y)); p.addLine(to: CGPoint(x: pivot.x, y: pivot.y - r - 7 * u)) }
                     .stroke(Color(red: 0.1, green: 0.05, blue: 0.02), lineWidth: 2 * u).shadow(color: .black.opacity(0.35), radius: 2 * u, x: 3 * u, y: 3 * u)
@@ -56,7 +60,9 @@ struct VUMeter: View {
         .clipShape(RoundedRectangle(cornerRadius: 6 * u))
         .padding(8 * u).background(RoundedRectangle(cornerRadius: 9 * u).fill(LinearGradient(colors: [Color(white: 0.16), Color(white: 0.03)], startPoint: .top, endPoint: .bottom)).shadow(color: .black.opacity(0.7), radius: 4 * u, y: 2 * u))
         .overlay(RoundedRectangle(cornerRadius: 9 * u).strokeBorder(LinearGradient(colors: [.white.opacity(0.3), .black], startPoint: .top, endPoint: .bottom), lineWidth: 1.5 * u))
-        .accessibilityElement().accessibilityLabel("VU meter").accessibilityValue("\(Int(meters.m.vu + 18)) VU")
+        .contentShape(Rectangle())
+        .onTapGesture { let i = Self.references.firstIndex(of: reference) ?? 0; reference = Self.references[(i + 1) % Self.references.count] }
+        .accessibilityElement().accessibilityLabel("VU meter").accessibilityValue("\(Int(max(-60, meters.m.vu)) - reference) VU, zero at \(reference) decibels").accessibilityHint("Double tap to change the zero level").accessibilityAddTraits(.isButton)
     }
 }
 
