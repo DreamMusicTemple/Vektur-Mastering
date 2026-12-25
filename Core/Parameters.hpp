@@ -2,14 +2,15 @@
 // address = module * 100 + index. Addresses and ids are PERMANENT after the first release: append only.
 #pragma once
 #include "Common.hpp"
+#include "Choir.hpp"
 #include "ReverbAlgorithms.hpp"
 #include <cstring>
 #include <string>
 namespace vm {
-enum ModuleId { mInput = 0, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mLimiter, mGlobal, mReverb, mVocal, kModuleCount };
-constexpr int kMovable = 11;                                    // everything except input (first) and limiter (last)
-constexpr int kDefaultOrder[kMovable] = {mVocal, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mReverb};
-inline bool isMovable(int m) { return (m >= mEq && m <= mStereo) || m == mReverb || m == mVocal; }
+enum ModuleId { mInput = 0, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mLimiter, mGlobal, mReverb, mVocal, mChoir, kModuleCount };
+constexpr int kMovable = 12;                                    // everything except input (first) and limiter (last)
+constexpr int kDefaultOrder[kMovable] = {mVocal, mChoir, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mReverb};
+inline bool isMovable(int m) { return (m >= mEq && m <= mStereo) || m == mReverb || m == mVocal || m == mChoir; }
 inline bool isProcessor(int m) { return isMovable(m) || m == mLimiter; }
 struct ParamDef { int address; std::string id, name, unit; double min, max, def; const char* labels; bool log; };
 
@@ -57,7 +58,7 @@ inline const std::vector<ParamDef>& paramTable() {
         add("output", "Output", "dB", -24, 24, 0); add("quality", "Quality", "", 0, 2, 1, "Eco|Studio|Ultra"); add("compare", "Compare (matched)", "", 0, 1, 0, onoff);
         for (int k = mEq; k <= mLimiter; k++) { static const char* n[] = {"", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter"}; add(std::string("on") + std::to_string(k), std::string(n[k]) + " On", "", 0, 1, (k == mEq || k == mStereo || k == mLimiter) ? 1 : 0, onoff); }
         i++;                                                    // 1113 would belong to the global row
-        add("on12", "Reverb On", "", 0, 1, 0, onoff); add("on13", "Vocal On", "", 0, 1, 0, onoff);
+        add("on12", "Reverb On", "", 0, 1, 0, onoff); add("on13", "Vocal On", "", 0, 1, 0, onoff); add("on14", "Choir On", "", 0, 1, 0, onoff);
         mod(mReverb, "reverb");
         static const std::string names = [] { std::string s; for (const auto& a : kRvAlgos) { if (!s.empty()) s += '|'; s += a.name; } return s; }();
         const RvDefaults& d = kRvAlgos[5].d;                    // Hall
@@ -65,7 +66,7 @@ inline const std::vector<ParamDef>& paramTable() {
         add("predelay", "Reverb Pre-delay", "ms", 0, 500, d.pre); add("decay", "Reverb Decay", "s", 0.1, 60, d.decay, nullptr, true); add("size", "Reverb Size", "x", 0.25, 2, d.size, nullptr, true); add("diffusion", "Reverb Diffusion", "", 0, 1, d.diffusion); add("density", "Reverb Density", "", 0, 1, d.density);
         add("damping", "Reverb Damping", "", 0, 1, d.damping); add("dampfreq", "Reverb Damping Frequency", "Hz", 500, 16000, 5000, nullptr, true); add("early", "Reverb Early Reflections", "", 0, 1, d.early); add("late", "Reverb Late Reflections", "", 0, 1, d.late); add("balance", "Reverb Early/Late Balance", "", -1, 1, 0);
         add("moddepth", "Reverb Modulation Depth", "", 0, 1, d.modDepth); add("modrate", "Reverb Modulation Rate", "Hz", 0.02, 5, d.modRate, nullptr, true); add("width", "Reverb Stereo Width", "", 0, 2, d.width); add("low", "Reverb Low Decay", "x", 0.25, 1.9, d.low, nullptr, true); add("high", "Reverb High Decay", "x", 0.1, 1.5, d.high, nullptr, true);
-        add("feedback", "Reverb Feedback", "", 0, 1, 0); add("freeze", "Reverb Freeze", "", 0, 1, 0, onoff); add("pitch", "Reverb Pitch Shift", "st", -24, 24, 12); add("shimmer", "Reverb Shimmer Amount", "", 0, 1, 0); add("shift", "Reverb Frequency Shift", "Hz", -500, 500, 40); add("lowcut", "Reverb Low Cut", "Hz", 20, 800, 40, nullptr, true);
+        add("feedback", "Reverb Feedback", "", 0, 1, 0); add("freeze", "Reverb Freeze", "", 0, 1, 0, onoff); add("pitch", "Reverb Pitch Shift", "st", -24, 24, 12); add("shimmer", "Reverb Shimmer Amount", "", 0, 1, 0); add("shift", "Reverb Frequency Shift", "Hz", -500, 500, 40); add("lowcut", "Reverb Low Cut", "Hz", 20, 800, 40, nullptr, true); add("source", "Reverb Source", "", 0, 1, 0, "Everything|Sends Only");
         mod(mVocal, "vocal");
         add("input", "Vocal Input", "dB", -24, 24, 0); add("hpf", "Vocal High-pass", "Hz", 20, 400, 80, nullptr, true); add("hpfslope", "Vocal High-pass Slope", "", 1, 4, 2, "12 dB|24 dB|36 dB|48 dB"); add("plosive", "De-Plosive", "", 0, 1, 0.5);
         add("essmode", "De-Esser Mode", "", 0, 1, 0, "Split Band|Broadband"); add("essfreq", "De-Esser Frequency", "Hz", 2500, 12000, 5500, nullptr, true); add("essdetect", "De-Esser Detector", "", 0, 1, 1, "Band|High"); add("essthresh", "De-Esser Threshold", "dB", -70, 0, -54); add("esssens", "De-Esser Sensitivity", "", 0, 1, 0.5); add("essrange", "De-Esser Reduction", "dB", 0, 24, 7); add("essattack", "De-Esser Attack", "ms", 0.1, 20, 0.6, nullptr, true); add("essrelease", "De-Esser Release", "ms", 10, 400, 45, nullptr, true); add("esslisten", "De-Esser Listen", "", 0, 1, 0, onoff);
@@ -73,12 +74,25 @@ inline const std::vector<ParamDef>& paramTable() {
         add("warmth", "Vocal Warmth", "", 0, 1, 0.15); add("cleanup", "Low-Mid Cleanup", "", 0, 1, 0.3); add("presence", "Vocal Presence", "dB", 0, 12, 1.5); add("air", "Vocal Air", "dB", 0, 12, 2); add("clarity", "Vocal Clarity", "", 0, 1, 0.3); add("breath", "Vocal Breath", "", -1, 1, 0);
         add("cthresh", "Vocal Comp Threshold", "dB", -50, 0, -20); add("cratio", "Vocal Comp Ratio", ":1", 1, 20, 3, nullptr, true); add("cattack", "Vocal Comp Attack", "ms", 0.1, 100, 6, nullptr, true); add("crelease", "Vocal Comp Release", "ms", 10, 1000, 90, nullptr, true); add("cmakeup", "Vocal Comp Makeup", "dB", 0, 24, 3); add("cmix", "Vocal Comp Mix", "", 0, 1, 1);
         add("sat", "Vocal Saturation", "", 0, 1, 0.1); add("exciter", "Vocal Exciter", "", 0, 1, 0.1); add("excfreq", "Vocal Exciter Frequency", "Hz", 1500, 8000, 3000, nullptr, true); add("sparkle", "Vocal Sparkle", "", 0, 1, 0.1);
-        add("double", "Vocal Doubler", "", 0, 1, 0); add("dblvoices", "Doubler Voices", "", 0, 1, 0, "2|4"); add("dbldetune", "Doubler Detune", "ct", 0, 40, 9); add("dbltime", "Doubler Time", "ms", 10, 45, 20); add("dblspread", "Doubler Spread", "", 0, 1, 0.9); add("stereo", "Vocal Stereo", "", 0, 1, 0); add("output", "Vocal Output", "dB", -24, 24, 0); add("focus", "Vocal EQ Focus", "", -1, 1, 0);
+        add("double", "Vocal Doubler", "", 0, 1, 0); add("dblvoices", "Doubler Voices", "", 0, 1, 0, "2|4"); add("dbldetune", "Doubler Detune", "ct", 0, 40, 9); add("dbltime", "Doubler Time", "ms", 10, 45, 20); add("dblspread", "Doubler Spread", "", 0, 1, 0.9); add("stereo", "Vocal Stereo", "", 0, 1, 0); add("output", "Vocal Output", "dB", -24, 24, 0); add("focus", "Vocal EQ Focus", "", -1, 1, 0); add("send", "Vocal Reverb Send", "", 0, 1, 0);
+        mod(mChoir, "choir");
+        static const std::string modes = [] { std::string s; for (const auto& a : kChoirModes) { if (!s.empty()) s += '|'; s += a.name; } return s; }();
+        const ChoirMode& c = kChoirModes[0]; const char* notes = "C|C#|D|Eb|E|F|F#|G|Ab|A|Bb|B";
+        add("mode", "Choir Mode", "", 0, kChoirModeCount - 1, 0, modes.c_str()); add("voices", "Choir Voices", "", 1, 16, c.voices, "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"); add("pitchvar", "Choir Pitch Variation", "ct", 0, 50, c.pitchVar); add("timing", "Choir Timing Variation", "ms", 0, 80, c.timing); add("formantvar", "Choir Formant Variation", "st", 0, 4, c.formantVar);
+        add("vibrato", "Choir Vibrato", "", 0, 1, c.vibrato); add("vibrate", "Choir Vibrato Rate", "Hz", 3, 8, c.vibRate); add("formant", "Choir Formant", "st", -6, 6, c.formant); add("character", "Choir Character", "", 0, 7, c.character, kChoirCharacters); add("charamount", "Choir Character Amount", "", 0, 1, 0.8);
+        add("harmony", "Choir Harmony", "", 0, 10, c.harmony, kChoirHarmonies); for (int i = 1; i <= 4; i++) add("custom" + std::to_string(i), "Custom Interval " + std::to_string(i), "steps", -14, 14, 0, "-14|-13|-12|-11|-10|-9|-8|-7|-6|-5|-4|-3|-2|-1|Off|+1|+2|+3|+4|+5|+6|+7|+8|+9|+10|+11|+12|+13|+14");
+        add("scale", "Choir Scale", "", 0, 10, 1, kChoirScales); add("key", "Choir Key", "", 0, 11, 0, notes); add("intensity", "Harmony Intensity", "", 0, 1, c.intensity); add("tune", "Choir Tune", "", 0, 1, c.tune); add("breath", "Choir Breath", "", 0, 1, c.breath); add("blur", "Choir Blur", "", 0, 1, c.blur); add("width", "Choir Width", "", 0, 1, c.width);
+        add("lead", "Lead Level", "dB", -60, 6, 0); add("level", "Choir Level", "dB", -40, 12, -4); add("send", "Choir Reverb Send", "", 0, 1, c.send); add("quality", "Choir Quality", "", 0, 2, 1, "Eco|Studio|Ultra"); add("lowcut", "Choir Low Cut", "Hz", 20, 500, 90, nullptr, true);
+        for (int i = 1; i <= 16; i++) add("v" + std::to_string(i) + "level", "Voice " + std::to_string(i) + " Level", "dB", -40, 6, 0);
+        for (int i = 1; i <= 16; i++) add("v" + std::to_string(i) + "pan", "Voice " + std::to_string(i) + " Pan", "", -1, 1, 0);
         return t; }();
     return table;
 }
 constexpr int gOutput = mGlobal * 100, gQuality = gOutput + 1, gCompare = gOutput + 2, gOnFirst = gOutput + 3;
 inline int onAddress(int module) { return gOnFirst + module - mEq; }
+/// The settings a choir mode starts from, as (parameter index, value).
+inline std::array<std::pair<int, float>, 15> choirDefaults(int mode) { const ChoirMode& m = kChoirModes[(int)clampd(mode, 0, kChoirModeCount - 1)];
+    return {{{1, m.voices}, {2, m.pitchVar}, {3, m.timing}, {4, m.formantVar}, {5, m.vibrato}, {6, m.vibRate}, {7, m.formant}, {8, (float)m.character}, {10, (float)m.harmony}, {17, m.intensity}, {18, m.tune}, {19, m.breath}, {20, m.blur}, {21, m.width}, {24, m.send}}}; }
 /// The settings an algorithm starts from, as (parameter index, value). The interface applies them when an algorithm is picked.
 inline std::array<std::pair<int, float>, 16> reverbDefaults(int algorithm) { const RvDefaults& d = kRvAlgos[(int)clampd(algorithm, 0, kRvCount - 1)].d;
     return {{{4, d.pre}, {5, d.decay}, {6, d.size}, {7, d.diffusion}, {8, d.density}, {9, d.damping}, {11, d.early}, {12, d.late}, {14, d.modDepth}, {15, d.modRate}, {16, d.width}, {17, d.low}, {18, d.high}, {19, d.feedback}, {21, d.pitch}, {22, d.shimmer}}}; }

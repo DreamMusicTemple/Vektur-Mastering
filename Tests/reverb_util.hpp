@@ -1,5 +1,7 @@
 #pragma once
 #include <chrono>
+#include <functional>
+#include <string>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>

@@ -20,18 +20,19 @@ struct DoubleVoice {
 class Vocal : public Module {
 public:
     enum { Input, Hpf, HpfSlope, Plosive, EssMode, EssFreq, EssDetect, EssThresh, EssSens, EssRange, EssAttack, EssRelease, EssListen, Band1, Band2 = Band1 + 5, Band3 = Band2 + 5,
-           Warmth = Band3 + 5, Cleanup, Presence, Air, Clarity, Breath, CompThresh, CompRatio, CompAttack, CompRelease, CompMakeup, CompMix, Saturation, Exciter, ExciterFreq, Sparkle, Double, DoubleVoices, DoubleDetune, DoubleTime, DoubleSpread, Stereo, Output, Focus };
+           Warmth = Band3 + 5, Cleanup, Presence, Air, Clarity, Breath, CompThresh, CompRatio, CompAttack, CompRelease, CompMakeup, CompMix, Saturation, Exciter, ExciterFreq, Sparkle, Double, DoubleVoices, DoubleDetune, DoubleTime, DoubleSpread, Stereo, Output, Focus, Send };
+    double *sendL = nullptr, *sendR = nullptr;      // reverb send, set by the rack
     void prepare(double s) override {
         sr = s; k1 = onePole(0.05, s); k2 = onePole(3, s); k3 = onePole(0.35, s); k4 = onePole(0.012, s); k5 = onePole(0.04, s); eq.prepare(s); comp.prepare(s); for (auto& d : line) d.prepare(Oversampler::latency(kUltra)); size_t n = 1; while ((double)n < 0.09 * s) n <<= 1; dbl.assign(n, 0); apMem.assign((size_t)(0.03 * s) * 4 + 16, 0);
-        for (auto* x : {&inG, &outG, &satS, &exS, &spS, &dbS, &dtS, &stS, &sprS, &hearS}) x->prepare(s, 0.02); reset(); }
+        for (auto* x : {&sendS, &inG, &outG, &satS, &exS, &spS, &dbS, &dtS, &stS, &sprS, &hearS}) x->prepare(s, 0.02); reset(); }
     void reset() override {
         eq.reset(); comp.reset(); for (auto& d : line) d.reset(); for (auto& o : os) o.reset(); for (auto& o : ox) o.reset(); for (auto& o : oy) o.reset(); for (int c = 0; c < 2; c++) { es[c].reset(); pl[c].reset(); xa[c].reset(); xb[c].reset(); xc[c].reset(); } std::fill(dbl.begin(), dbl.end(), 0.0); std::fill(apMem.begin(), apMem.end(), 0.0);
         for (auto* v : {&fSib, &fWide, &fLow, &fMid, &fBrH, &fBrL, &fHi, &fLo}) v->e = 0; fSib.prepare(sr, 0.0003, 0.012); fWide.prepare(sr, 0.0006, 0.018); fLow.prepare(sr, 0.0012, 0.05); fMid.prepare(sr, 0.002, 0.04); fBrH.prepare(sr, 0.006, 0.03); fBrL.prepare(sr, 0.006, 0.03); fHi.prepare(sr, 0.06, 0.18); fLo.prepare(sr, 0.06, 0.18); fExA.prepare(sr, 0.001, 0.03); fExB.prepare(sr, 0.001, 0.03);
-        for (auto& s : st) s.reset(); voiced = 0; lowSlow = 0; redS = redP = brG = clar = 0; dp = 0; for (int& a : apPos) a = 0; for (int c = 0; c < 2; c++) dcx[c] = dcy[c] = 0; for (auto* x : {&inG, &outG, &satS, &exS, &spS, &dbS, &dtS, &stS, &sprS, &hearS}) x->reset();
+        for (auto& s : st) s.reset(); voiced = 0; lowSlow = 0; redS = redP = brG = clar = 0; dp = 0; for (int& a : apPos) a = 0; for (int c = 0; c < 2; c++) dcx[c] = dcy[c] = 0; for (auto* x : {&sendS, &inG, &outG, &satS, &exS, &spS, &dbS, &dtS, &stS, &sprS, &hearS}) x->reset();
         static constexpr double b[4] = {0.0171, 0.0234, 0.0293, 0.0127}; static constexpr double r[4] = {0.31, 0.37, 0.23, 0.43}; for (int v = 0; v < 4; v++) { dv[v] = {}; dv[v].base = b[v]; dv[v].f1 = r[v]; dv[v].f2 = r[v] * 1.618; dv[v].p1 = 0.21 * v; dv[v].p2 = 0.37 * v; } }
     int latency(int q) const override { return Oversampler::latency(q); }
     void update(const double* p, int quality) override {
-        q = quality; for (auto& d : line) d.setDelay(latency(q)); inG.set(dbToLin(p[Input])); outG.set(dbToLin(p[Output])); satS.set(p[Saturation]); exS.set(p[Exciter]); spS.set(p[Sparkle]); dbS.set(p[Double]); dtS.set(p[DoubleDetune]); stS.set(p[Stereo]); sprS.set(p[DoubleSpread]); hearS.set(p[EssListen]);
+        q = quality; for (auto& d : line) d.setDelay(latency(q)); inG.set(dbToLin(p[Input])); outG.set(dbToLin(p[Output])); sendS.set(p[Send]); satS.set(p[Saturation]); exS.set(p[Exciter]); spS.set(p[Sparkle]); dbS.set(p[Double]); dtS.set(p[DoubleDetune]); stS.set(p[Stereo]); sprS.set(p[DoubleSpread]); hearS.set(p[EssListen]);
         plos = p[Plosive]; wideMode = p[EssMode] > 0.5; const double ef = p[EssFreq]; if (p[EssDetect] > 0.5) { cSib.highpass(ef * 0.9, 0.707, sr); } else cSib.bandpass(ef, 1.1, sr);
         essThr = p[EssThresh]; essRel = -3 - 20 * p[EssSens]; essRange = p[EssRange]; aE = onePole(p[EssAttack] * 0.001, sr); rE = onePole(p[EssRelease] * 0.001, sr); shG = SvfCoef::warp(ef * 0.72, sr);
         cWide.highpass(160, 0.707, sr); cLowD.lowpass(125, 0.707, sr); cMid.bandpass(800, 0.35, sr); cBH.highpass(2200, 0.707, sr); cBL.lowpass(700, 0.707, sr); cHi.bandpass(3200, 0.8, sr); cHiPass.highpass(2000, 0.707, sr); cLo.bandpass(450, 0.6, sr); aP = onePole(0.001, sr); rP = onePole(0.07, sr); breath = p[Breath]; clarity = p[Clarity];
@@ -78,7 +79,7 @@ public:
                 ch[c][i] = y; }
         }
         spatial(L, R, n);
-        for (int i = 0; i < n; i++) { const double g = outG.next(), h = hearS.next(); L[i] = (L[i] + (heard[i] - L[i]) * h) * g; R[i] = (R[i] + (heard[i] - R[i]) * h) * g; }
+        for (int i = 0; i < n; i++) { const double g = outG.next(), h = hearS.next(); L[i] = (L[i] + (heard[i] - L[i]) * h) * g; R[i] = (R[i] + (heard[i] - R[i]) * h) * g; const double sd = sendS.next(); if (sendL) { sendL[i] = L[i] * sd; sendR[i] = R[i] * sd; } }
         meters.deEss = wS; meters.plosive = wP; meters.comp = comp.gainReductionDb(); meters.breath = wB;
     }
     double gainReductionDb() const override { return meters.comp; }
@@ -101,6 +102,6 @@ private:
     double sr = 48000, plos = 0, essThr = -40, essRel = -13, essRange = 8, aE = 0, rE = 0, aP = 0, rP = 0, shG = 0.5, breath = 0, clarity = 0, voiced = 0, lowSlow = 0, redS = 0, redP = 0, brG = 0, clar = 0, wide = 1, drive = 1, bias = 0.3, satComp = 1, dcA = 0, dblScale = 1, dcx[2] = {}, dcy[2] = {};
     double k1 = 0.001, k2 = 1e-5, k3 = 1e-4, k4 = 0.002, k5 = 0.0005; int q = 1, apPos[4] = {}; unsigned tick = 0; size_t dp = 0; bool wideMode = false, twoV = true, exOn = false;
     Equaliser eq; Compressor comp; Follower fSib, fWide, fLow, fMid, fBrH, fBrL, fHi, fLo, fExA, fExB; SvfCoef cSib, cWide, cLowD, cMid, cBH, cBL, cHi, cHiPass, cLo, cEx, cSp, cSide, cS, cP; SvfState st[14], es[2], pl[2], xa[2], xb[2], xc[2]; Oversampler os[2], ox[2], oy[2]; FixedDelay line[2]; std::vector<double> dbl, apMem; DoubleVoice dv[4];
-    Smooth inG, outG, satS, exS, spS, dbS, dtS, stS, sprS, hearS;
+    Smooth sendS, inG, outG, satS, exS, spS, dbS, dtS, stS, sprS, hearS;
 };
 } // namespace vm

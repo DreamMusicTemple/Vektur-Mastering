@@ -49,9 +49,11 @@ struct TestPanel: View {
                 if module != 0 && module != 11 { Toggle(title, isOn: bool(AUParameterAddress(1102 + module))).labelsHidden() }
             }
             if open == module {
+                if module == 14 { ChoirPitch(meters: meters) }
                 if module == 13 { VocalActivity(meters: meters) }
                 ForEach(MasteringAudioUnit.infos.filter { $0.module == module && !(module == 11 && $0.address > 1101) }, id: \.address) { info in
-                    if info.address == 1200 { AlgorithmRow(names: info.labels, selected: Int(model.values[1200] ?? 5)) { model.au.selectReverb($0); model.reload() } } else { ParameterRow(info: info, value: Binding(get: { model.values[info.address] ?? info.defaultValue }, set: { model.set(info.address, $0) })) }
+                    if info.address == 1200 { AlgorithmRow(names: info.labels, selected: Int(model.values[1200] ?? 5)) { model.au.selectReverb($0); model.reload() } }
+                    else if info.address == 1400 { ParameterRow(info: info, value: Binding(get: { model.values[1400] ?? 0 }, set: { model.au.selectChoirMode(Int($0)); model.reload() })) } else { ParameterRow(info: info, value: Binding(get: { model.values[info.address] ?? info.defaultValue }, set: { model.set(info.address, $0) })) }
                 }
             }
         }
@@ -99,6 +101,15 @@ private struct ParameterRow: View {
         let lo = info.minimum, hi = info.maximum
         if info.logarithmic { return Binding(get: { log(max(value, lo) / lo) / log(hi / lo) }, set: { value = lo * pow(hi / lo, $0) }) }
         return Binding(get: { (value - lo) / (hi - lo) }, set: { value = lo + $0 * (hi - lo) })
+    }
+}
+
+private struct ChoirPitch: View {
+    @ObservedObject var meters: MeterModel
+    var body: some View {
+        let hz = meters.m.choirHz
+        let note = hz > 0 ? Int((69 + 12 * log2(hz / 440)).rounded()) : 0
+        Text(hz > 0 ? "Hearing \(["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"][note % 12])\(note / 12 - 1)" : "Hearing no note").font(.caption).foregroundStyle(hz > 0 ? .green : .secondary)
     }
 }
 

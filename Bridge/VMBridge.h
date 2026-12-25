@@ -21,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 typedef struct {
     float inPeak[2], outPeak[2];        // linear
     float vu, correlation, matchDb;
-    float gainReduction[14], bandReduction[4], vocalReduction[4];   // vocal: de-esser, plosive, compressor, breath
+    float gainReduction[15], bandReduction[4], vocalReduction[4], choirHz;   // vocal: de-esser, plosive, compressor, breath
     double momentary, shortTerm, integrated, range, truePeak, samplePeak, crest;   // -infinity when nothing measured yet
     int phaseWarning, recoveries;
 } VMMeters;
@@ -41,6 +41,7 @@ typedef struct {
 /// Reverb family of each algorithm, in algorithm order.
 @property (class, nonatomic, readonly) NSArray<NSString *> *reverbFamilies;
 /// Settings an algorithm starts from: parameter address to value.
++ (NSDictionary<NSNumber *, NSNumber *> *)choirStartForMode:(NSInteger)mode;
 + (NSDictionary<NSNumber *, NSNumber *> *)reverbStartForAlgorithm:(NSInteger)algorithm;
 @property (class, nonatomic, readonly) NSArray<NSNumber *> *defaultModuleOrder;
 @property (nonatomic, readonly) double tailSeconds;

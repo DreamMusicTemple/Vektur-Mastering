@@ -5,9 +5,10 @@
 namespace vm {
 class Reverb : public Module {
 public:
-    enum { Algorithm, QualityP, Routing, Mix, PreDelay, Decay, Size, Diffusion, Density, Damping, DampFreq, Early, Late, Balance, ModDepth, ModRate, Width, Low, High, Feedback, Freeze, Pitch, ShimmerAmt, ShiftHz, LowCut };
+    enum { Algorithm, QualityP, Routing, Mix, PreDelay, Decay, Size, Diffusion, Density, Damping, DampFreq, Early, Late, Balance, ModDepth, ModRate, Width, Low, High, Feedback, Freeze, Pitch, ShimmerAmt, ShiftHz, LowCut, Source };
+    const double *extL = nullptr, *extR = nullptr;      // vocal and choir sends, supplied by the rack
     void prepare(double s) override {
-        sr = (float)s; arena.prepare((size_t)(s * 17) + 90000); spectral.prepare(sr); inter.prepare(s); for (auto* x : {&mixS, &dryS, &eG, &lG, &wS}) x->prepare(s, 0.02); algo = quality = -1; state = Clear; clearPos = 0; gate = 0; fresh = true; }
+        sr = (float)s; arena.prepare((size_t)(s * 17) + 90000); spectral.prepare(sr); inter.prepare(s); for (auto* x : {&srcS, &mixS, &dryS, &eG, &lG, &wS}) x->prepare(s, 0.02); algo = quality = -1; state = Clear; clearPos = 0; gate = 0; fresh = true; }
     void reset() override { state = Clear; clearPos = 0; gate = 0; fresh = true; }      // buffers are cleared a little per slice, so a reset never spikes the CPU
     template <class F> static double tail(F&& v) { const int a = (int)v(Algorithm); const RvAlgo& al = kRvAlgos[(int)clampd(a, 0, kRvCount - 1)]; if (v(Freeze) > 0.5 || al.mode == rmInfinite || al.mode == rmHold || al.mode == rgFreeze || al.mode == rsFreeze || al.engine == eInterstellar) return 60;
         return std::min(60.0, v(PreDelay) * 0.001 + v(Decay) * std::max(1.0, std::max(v(Low), v(High))) * (1 + 4 * v(Feedback) + 2 * v(ShimmerAmt)) + 0.5); }
@@ -16,11 +17,11 @@ public:
         const float k = fresh ? 1.f : 1 - std::exp(-(float)kSlice / (0.05f * sr)); auto to = [&](float& v, double t) { v += ((float)t - v) * k; if (std::fabs((float)t - v) < 1e-5f * std::max(1.f, std::fabs((float)t))) v = (float)t; };
         to(lnDecay, std::log(p[Decay])); c.decay = std::exp(lnDecay); to(c.size, p[Size]); to(c.diffusion, p[Diffusion]); to(c.density, p[Density]); to(c.damping, p[Damping]); to(c.dampHz, p[DampFreq]); to(c.low, p[Low]); to(c.high, p[High]); to(c.modDepth, p[ModDepth]); to(c.modRate, p[ModRate]); to(c.feedback, p[Feedback]); to(c.shimmer, p[ShimmerAmt]);
         c.pitch = (float)p[Pitch]; c.freeze = p[Freeze] > 0.5; c.width = (float)p[Width]; shiftHz = (float)p[ShiftHz]; pre = (float)p[PreDelay]; lowCut.highpass(p[LowCut], 0.707, sr); fresh = false;
-        const double b = p[Balance]; mixS.set(p[Mix]); dryS.set(send ? 1 : 1 - p[Mix]); eG.set(p[Early] * std::min(1.0, 1 - b)); lG.set(p[Late] * std::min(1.0, 1 + b)); wS.set(p[Width]);
+        const double b = p[Balance]; mixS.set(p[Mix]); srcS.set(p[Source] > 0.5 ? 0 : 1); dryS.set(send || p[Source] > 0.5 ? 1 : 1 - p[Mix]); eG.set(p[Early] * std::min(1.0, 1 - b)); lG.set(p[Late] * std::min(1.0, 1 + b)); wS.set(p[Width]);
     }
     void process(double* L, double* R, int n) override {
         float in[2][kSlice], wet[2][kSlice] = {}; c.inPeak = std::max(c.inPeak * std::exp(-(float)n / (0.05f * sr)), 0.f);
-        for (int i = 0; i < n; i++) { in[0][i] = (float)cut[0].tick(lowCut, L[i]); in[1][i] = (float)cut[1].tick(lowCut, R[i]); c.inPeak = std::max({c.inPeak, std::fabs(in[0][i]), std::fabs(in[1][i])}); }
+        for (int i = 0; i < n; i++) { const double a = srcS.next(); in[0][i] = (float)cut[0].tick(lowCut, L[i] * a + (extL ? extL[i] : 0)); in[1][i] = (float)cut[1].tick(lowCut, R[i] * a + (extR ? extR[i] : 0)); c.inPeak = std::max({c.inPeak, std::fabs(in[0][i]), std::fabs(in[1][i])}); }
         // changing algorithm or quality: fade the tail out, clear memory over several slices, start the new engine, fade in
         if (state == Run && (wantAlgo != algo || wantQ != quality)) { gateT = 0; if (gate <= 0) { state = Clear; clearPos = 0; } } else if (state == Run) gateT = 1;
         if (state == Clear) { const size_t end = std::min(arena.mem.size(), clearPos + 16384), used = algo < 0 ? arena.mem.size() : std::min(arena.mem.size(), arena.high + 8); std::fill(arena.mem.begin() + (long)clearPos, arena.mem.begin() + (long)end, 0.f); clearPos = end; if (clearPos >= used) start(); }
@@ -81,6 +82,6 @@ private:
     float sr = 48000, inGate = 0, lnDecay = 0, pre = 0, shiftHz = 0, preCur = 40, preNext = 40, preFade = 1, erSize = -1, erFade = 1, erLp[2], erLp2[2], fbCur[2] = {}, postPh = 0, postCur[2] = {}; double gate = 0, gateT = 1, trim = 1;
     int algo = -1, quality = -1, wantAlgo = 5, wantQ = 1, erBank = 0, erN[2] = {}, idle = 1 << 30; T erT[2][kTaps]; bool send = false, fresh = true, overflowed = false; State state = Clear; size_t clearPos = 0; const RvAlgo* al = &kRvAlgos[5];
     Arena arena; RvControls c; RvEngine* eng = nullptr; RoomEngine room; RingEngine ring; SpringEngine spring; BurstEngine burst; GrainEngine grain; SpectralEngine spectral; InterstellarReverb inter;
-    Ring preR[2], erR[2], fbR[2], post[2]; Diffuser dif[2][4]; GrainShifter sh[2][2]; FreqShifter fs[2], drift[2]; Oversampler os[2]; SvfCoef lowCut, fbc; SvfState cut[2], fbHp[2]; Smooth mixS, dryS, eG, lG, wS;
+    Ring preR[2], erR[2], fbR[2], post[2]; Diffuser dif[2][4]; GrainShifter sh[2][2]; FreqShifter fs[2], drift[2]; Oversampler os[2]; SvfCoef lowCut, fbc; SvfState cut[2], fbHp[2]; Smooth srcS, mixS, dryS, eG, lG, wS;
 };
 } // namespace vm

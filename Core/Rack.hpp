@@ -1,5 +1,6 @@
 // The mastering rack: input -> reorderable modules -> output gain -> limiter, with meters, latency-aligned bypass and matched A/B.
 #pragma once
+#include "Choir.hpp"
 #include "Equaliser.hpp"
 #include "Output.hpp"
 #include "Parameters.hpp"
@@ -8,7 +9,7 @@
 #include "Vocal.hpp"
 namespace vm {
 struct Telemetry {
-    std::atomic<float> inPeak[2]{}, outPeak[2]{}, vu{-60}, correlation{0}, matchDb{0}, gr[kModuleCount]{}, bandGr[4]{}, vocalGr[4]{};
+    std::atomic<float> inPeak[2]{}, outPeak[2]{}, vu{-60}, correlation{0}, matchDb{0}, gr[kModuleCount]{}, bandGr[4]{}, vocalGr[4]{}, choirHz{0};
     std::atomic<int> phaseWarning{0}; std::atomic<uint32_t> recoveries{0};
 };
 class Rack {
@@ -20,7 +21,7 @@ public:
     // ---- any thread
     bool setParameter(int a, double v) { if (a < 0 || a >= kAddresses || slot[a] < 0) return false; const ParamDef& d = paramTable()[slot[a]]; if (!std::isfinite(v)) v = d.def; v = clampd(v, d.min, d.max); if (d.labels) v = std::round(v); val[a].store(v, std::memory_order_relaxed); return true; }
     double getParameter(int a) const { return a >= 0 && a < kAddresses ? val[a].load(std::memory_order_relaxed) : 0; }
-    /// Order of the eleven movable modules. Rejected unless it is a permutation.
+    /// Order of the twelve movable modules. Rejected unless it is a permutation.
     bool setOrder(const int* o) { int seen = 0; for (int i = 0; i < kMovable; i++) { if (!isMovable(o[i]) || (seen >> o[i] & 1)) return false; seen |= 1 << o[i]; } orderReq.store(pack(o), std::memory_order_relaxed); return true; }
     void getOrder(int* o) const { const uint64_t p = orderReq.load(std::memory_order_relaxed); for (int i = 0; i < kMovable; i++) o[i] = (int)((p >> (4 * i)) & 15); }
     void setHostBypass(bool b) { hostBypass.store(b, std::memory_order_relaxed); }
@@ -30,7 +31,7 @@ public:
     LoudnessMeter& outputLoudness() { return mOut; } LoudnessMeter& inputLoudness() { return mIn; }
     double eqResponseDb(double hz, int chan) const { return eq.responseDb(hz, chan); }
     /// Seconds the output can keep sounding after the input stops (60 = effectively endless).
-    double tailSeconds() const { return 0.25 + (getParameter(onAddress(mReverb)) > 0.5 ? Reverb::tail([this](int k) { return getParameter(mReverb * 100 + k); }) : 0); }
+    double tailSeconds() const { return 0.25 + (getParameter(onAddress(mChoir)) > 0.5 ? 0.4 : 0) + (getParameter(onAddress(mReverb)) > 0.5 ? Reverb::tail([this](int k) { return getParameter(mReverb * 100 + k); }) : 0); }
     Telemetry telemetry;
 
     // ---- not real-time
@@ -50,7 +51,7 @@ public:
         for (int i = 0; i < kModuleCount; i++) if (mods[i]) telemetry.gr[i].store(wrap[i].mix > 0 ? (float)mods[i]->gainReductionDb() : 0.f, std::memory_order_relaxed);
         for (int b = 0; b < 4; b++) telemetry.bandGr[b].store(wrap[mMultiband].mix > 0 ? (float)mb.bandReductionDb(b) : 0.f, std::memory_order_relaxed);
         { const bool on = wrap[mVocal].mix > 0; const VocalMeters& v = voc.meters; const double m[4] = {v.deEss, v.plosive, v.comp, v.breath}; for (int k = 0; k < 4; k++) telemetry.vocalGr[k].store(on ? (float)m[k] : 0.f, std::memory_order_relaxed); }
-        telemetry.vu.store((float)(0.5 * linToDb(vu) + 3.0103), std::memory_order_relaxed); const double c = corr.value(); telemetry.correlation.store((float)c, std::memory_order_relaxed);
+        telemetry.choirHz.store(wrap[mChoir].mix > 0 ? (float)cho.trackedHz() : 0.f, std::memory_order_relaxed); telemetry.vu.store((float)(0.5 * linToDb(vu) + 3.0103), std::memory_order_relaxed); const double c = corr.value(); telemetry.correlation.store((float)c, std::memory_order_relaxed);
         negTime = c < -0.1 ? std::min(negTime + frames / sr, 5.0) : std::max(0.0, negTime - 2 * frames / sr); telemetry.phaseWarning.store(negTime > 1 ? 1 : 0, std::memory_order_relaxed);
         telemetry.matchDb.store((float)match, std::memory_order_relaxed);
     }
@@ -61,7 +62,7 @@ private:
     void applyStructure() {
         for (int i = 0; i < kModuleCount; i++) if (mods[i]) { const int l = mods[i]->latency(quality); mods[i]->reset(); for (auto& d : wrap[i].dry) { d.reset(); d.setDelay(l); } const bool on = getParameter(onAddress(i)) > 0.5; wrap[i].mix = on; wrap[i].running = on; wrap[i].warm = 0; }
         const int lat = latencyFrames(quality); for (auto& d : dry) { d.reset(); d.setDelay(lat); } settle = lat;
-        for (auto* s : {&inG, &outG, &mono, &bl, &br}) s->reset(); for (int c = 0; c < 2; c++) dx[c] = dy[c] = 0;
+        for (auto* s : {&inG, &outG, &mono, &bl, &br}) s->reset(); for (int c = 0; c < 2; c++) dx[c] = dy[c] = 0; for (auto& a : sendRing) for (double& v : a) v = 0;
     }
     void runModule(int id, double* L, double* R, int n) {
         Wrap& w = wrap[id]; const bool on = val[onAddress(id)].load(std::memory_order_relaxed) > 0.5; const int lat = mods[id]->latency(quality);
@@ -92,7 +93,10 @@ private:
         const bool hbT = hostBypass.load(std::memory_order_relaxed), cmp = v(gCompare) > 0.5;
         for (int i = 0; i < n; i++) { double l = L[i], r = R[i]; if (dc) { const double a = l - dx[0] + dcA * dy[0], c = r - dx[1] + dcA * dy[1]; dx[0] = l; dx[1] = r; dy[0] = a; dy[1] = c; l = a; r = c; } else { dx[0] = l; dx[1] = r; dy[0] = l; dy[1] = r; }
             const double g = inG.next(), m = mono.next(), mid = 0.5 * (l + r); l += (mid - l) * m; r += (mid - r) * m; L[i] = l * g * bl.next(); R[i] = r * g * br.next(); }
+        // Sends reach the reverb 32 frames late wherever it sits in the order, so moving modules never changes the timing.
+        double sv[2][kSlice] = {}, sc[2][kSlice] = {}, ex[2][kSlice]; for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) ex[c][i] = sendRing[c][(sendPos + i) & (2 * kSlice - 1)]; voc.sendL = sv[0]; voc.sendR = sv[1]; cho.sendL = sc[0]; cho.sendR = sc[1]; rev.extL = ex[0]; rev.extR = ex[1];
         for (int i = 0; i < kMovable; i++) runModule(order[i], L, R, n);
+        for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++) sendRing[c][(sendPos + i + kSlice) & (2 * kSlice - 1)] = sv[c][i] * wrap[mVocal].mix + sc[c][i] * wrap[mChoir].mix; sendPos = (sendPos + n) & (2 * kSlice - 1);
         for (int i = 0; i < n; i++) { const double g = outG.next(); L[i] *= g; R[i] *= g; }
         runModule(mLimiter, L, R, n);
         bool bad = false; for (int i = 0; i < n; i++) if (!std::isfinite(L[i] + R[i])) bad = true;
@@ -112,10 +116,10 @@ private:
             po[0] = std::max(po[0], (float)std::fabs(l)); po[1] = std::max(po[1], (float)std::fabs(r));
         }
     }
-    double sr = 48000, dcA = 0, dx[2] = {}, dy[2] = {}, master = 1, cm = 0, hb = 0, match = 0, vu = 0, look = 3, negTime = 0; int quality = 1, settle = 0, order[kMovable], slot[kAddresses]; bool ready = false;
+    double sr = 48000, dcA = 0, dx[2] = {}, dy[2] = {}, master = 1, cm = 0, hb = 0, match = 0, vu = 0, look = 3, negTime = 0, sendRing[2][2 * kSlice] = {}; int sendPos = 0, quality = 1, settle = 0, order[kMovable], slot[kAddresses]; bool ready = false;
     std::atomic<double> val[kAddresses]; std::atomic<uint64_t> orderReq{0}; std::atomic<bool> hostBypass{false};
-    Equaliser eq; Compressor comp; VariMu vmu; Multiband mb; Heat heat; Transient trans; Smash smash; Clipper clip; StereoField st; Limiter lim; Reverb rev; Vocal voc;
-    Module* mods[kModuleCount] = {nullptr, &eq, &comp, &vmu, &mb, &heat, &trans, &smash, &clip, &st, &lim, nullptr, &rev, &voc};
+    Equaliser eq; Compressor comp; VariMu vmu; Multiband mb; Heat heat; Transient trans; Smash smash; Clipper clip; StereoField st; Limiter lim; Reverb rev; Vocal voc; Choir cho;
+    Module* mods[kModuleCount] = {nullptr, &eq, &comp, &vmu, &mb, &heat, &trans, &smash, &clip, &st, &lim, nullptr, &rev, &voc, &cho};
     Wrap wrap[kModuleCount]; FixedDelay dry[2]; LoudnessMeter mIn, mOut; Correlation corr; Smooth inG, outG, mono, bl, br, cmpG;
 };
 } // namespace vm

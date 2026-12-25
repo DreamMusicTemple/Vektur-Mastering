@@ -8,4 +8,6 @@ $CXX -std=c++20 $FLAGS -Wall -Wextra -o build/core_test core_test.cpp ../Core/In
 $CXX -std=c++20 $FLAGS -Wall -Wextra -o build/reverb_test reverb_test.cpp ../Core/Interstellar/InterstellarEngine.cpp
 ./build/reverb_test
 $CXX -std=c++20 $FLAGS -Wall -Wextra -o build/vocal_test vocal_test.cpp ../Core/Interstellar/InterstellarEngine.cpp
-./build/vocal_test ${SPEECH:-}   # SPEECH=file.raw (48 kHz mono float) adds the checks on a real voice
+./build/vocal_test ${SPEECH:-}   # SPEECH / SINGING = file.raw (48 kHz mono float) add the checks on real voices
+$CXX -std=c++20 $FLAGS -Wall -Wextra -o build/choir_test choir_test.cpp ../Core/Interstellar/InterstellarEngine.cpp
+./build/choir_test ${SINGING:-}

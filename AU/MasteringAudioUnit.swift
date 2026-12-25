@@ -53,7 +53,7 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
 
     static let infos: [VMParameterInfo] = VMBridge.parameters
     static let infoByAddress = Dictionary(uniqueKeysWithValues: infos.map { ($0.address, $0) })
-    static let moduleNames = ["Input", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter", "Global", "Reverb", "Vocal"]
+    static let moduleNames = ["Input", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter", "Global", "Reverb", "Vocal", "Choir"]
 
     private static func makeTree() -> AUParameterTree {
         let groups: [AUParameterGroup] = moduleNames.indices.map { m in
@@ -149,9 +149,9 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
                 let v = (values[i.identifier] as? NSNumber)?.floatValue ?? i.defaultValue
                 parameter(i.address)?.value = v.isFinite ? min(i.maximum, max(i.minimum, v)) : i.defaultValue
             }
-            if var order = state[Self.orderKey] as? [NSNumber] {   // modules newer than the saved project: vocal goes first, others last
+            if var order = state[Self.orderKey] as? [NSNumber] {   // modules newer than the saved project: voice modules go first, others last
                 let missing = VMBridge.defaultModuleOrder.filter { !order.contains($0) }
-                order = missing.filter { $0 == 13 } + order + missing.filter { $0 != 13 }
+                order = missing.filter { $0.intValue >= 13 } + order + missing.filter { $0.intValue < 13 }
                 dsp.moduleOrder = order
             }
             _currentPreset = nil
@@ -162,6 +162,10 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
     func selectReverb(_ algorithm: Int) {
         parameter(1200)?.value = AUValue(algorithm)
         for (address, value) in VMBridge.reverbStart(forAlgorithm: algorithm) { parameter(address.uint64Value)?.value = value.floatValue }
+    }
+    func selectChoirMode(_ mode: Int) {
+        parameter(1400)?.value = AUValue(mode)
+        for (address, value) in VMBridge.choirStart(forMode: mode) { parameter(address.uint64Value)?.value = value.floatValue }
     }
     func resetToDefaults() {
         for i in Self.infos { parameter(i.address)?.value = i.defaultValue }

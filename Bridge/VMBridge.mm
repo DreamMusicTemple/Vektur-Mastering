@@ -78,6 +78,11 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
     for (const auto &p : vm::reverbDefaults((int)algorithm)) d[@(vm::mReverb * 100 + p.first)] = @(p.second);
     return d;
 }
++ (NSDictionary<NSNumber *, NSNumber *> *)choirStartForMode:(NSInteger)mode {
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    for (const auto &p : vm::choirDefaults((int)mode)) d[@(vm::mChoir * 100 + p.first)] = @(p.second);
+    return d;
+}
 + (NSArray<NSNumber *> *)defaultModuleOrder {
     NSMutableArray *a = [NSMutableArray array];
     for (int m : vm::kDefaultOrder) [a addObject:@(m)];
@@ -149,6 +154,7 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
     vm::LoudnessMeter &l = _state->rack.outputLoudness();
     m.momentary = l.momentary.load(r); m.shortTerm = l.shortTerm.load(r); m.integrated = l.integrated.load(r); m.range = l.range.load(r); m.truePeak = l.truePeakDb.load(r); m.samplePeak = l.samplePeakDb.load(r); m.crest = l.crestDb.load(r);
     for (int i = 0; i < 4; i++) m.vocalReduction[i] = t.vocalGr[i].load(r);
+    m.choirHz = t.choirHz.load(r);
     m.phaseWarning = t.phaseWarning.load(r); m.recoveries = (int)t.recoveries.load(r);
     return m;
 }

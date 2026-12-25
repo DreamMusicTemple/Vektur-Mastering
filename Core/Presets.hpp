@@ -14,6 +14,12 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
         {"Vocals", "Electronic Vocal", "Hard-edged and wide, with four doubled voices.", {{"vocal.hpf", 120}, {"vocal.cthresh", -30}, {"vocal.cratio", 8}, {"vocal.cattack", 1}, {"vocal.crelease", 45}, {"vocal.cmakeup", 8}, {"vocal.sat", 0.5}, {"vocal.exciter", 0.4}, {"vocal.presence", 3}, {"vocal.double", 0.5}, {"vocal.dblvoices", 1}, {"vocal.dbldetune", 18}, {"vocal.stereo", 0.4}, {"vocal.essrange", 10}, {"vocal.esssens", 0.65}}},
         {"Vocals", "Spoken Voice", "Clear, even speech for narration and podcasts. Breaths are softened.", {{"vocal.hpf", 75}, {"vocal.plosive", 0.8}, {"vocal.cthresh", -24}, {"vocal.cratio", 3}, {"vocal.crelease", 180}, {"vocal.cmakeup", 4}, {"vocal.cleanup", 0.5}, {"vocal.clarity", 0.5}, {"vocal.air", 1}, {"vocal.sparkle", 0}, {"vocal.exciter", 0}, {"vocal.sat", 0.05}, {"vocal.breath", -0.5}}},
         {"Vocals", "Sibilance Control", "Strong split-band de-essing and little else. A repair tool.", {{"vocal.essrange", 14}, {"vocal.esssens", 0.75}, {"vocal.essthresh", -58}, {"vocal.essfreq", 6000}, {"vocal.presence", 0}, {"vocal.air", 0}, {"vocal.exciter", 0}, {"vocal.sparkle", 0}, {"vocal.sat", 0}, {"vocal.warmth", 0}, {"vocal.cleanup", 0}, {"vocal.clarity", 0}, {"vocal.cratio", 1}, {"vocal.cmakeup", 0}}},
+        {"Choir", "Gospel Ensemble", "Ten powerful singers in close three-part harmony. Set Key and Scale to your song.", {{"choir.mode", 1}, {"choir.level", -3}, {"reverb.algorithm", 4}, {"reverb.mix", 0.5}}},
+        {"Choir", "Classical Choir", "Twelve voices in four parts, men and women, in a concert hall.", {{"choir.mode", 2}, {"choir.level", -3}, {"reverb.algorithm", 6}, {"reverb.mix", 0.6}}},
+        {"Choir", "Cinematic Choir", "Sixteen voices with octaves above and below, softened into a wide wall.", {{"choir.mode", 11}, {"choir.level", 0}, {"choir.lead", -6}, {"reverb.algorithm", 7}, {"reverb.mix", 0.6}}},
+        {"Choir", "Ethereal Voices", "Breathy, slow and weightless, with a shimmer tail.", {{"choir.mode", 9}, {"choir.character", 6}, {"choir.level", -1}, {"choir.lead", -8}, {"reverb.algorithm", 17}, {"reverb.mix", 0.6}}},
+        {"Choir", "Synthetic Choir", "Perfectly tuned machine voices in four parts.", {{"choir.mode", 10}, {"choir.level", -2}, {"reverb.algorithm", 14}, {"reverb.mix", 0.5}}},
+        {"Choir", "Wide Vocal Ensemble", "Six extra singers in unison, spread wide around the lead.", {{"choir.mode", 4}, {"choir.width", 1}, {"choir.level", -5}, {"reverb.algorithm", 1}, {"reverb.mix", 0.35}}},
     };
     return list;
 }
@@ -22,6 +28,11 @@ inline const ParamDef* findParam(const std::string& id) { for (const auto& d : p
 template <class F> void applyPreset(const FactoryPreset& p, F&& set) {
     for (const auto& d : paramTable()) set(d.address, d.def);
     if (std::string(p.category) == "Vocals") set(onAddress(mVocal), 1.0);
+    if (std::string(p.category) == "Choir") {      // choir presets bring their own room, fed only by the sends
+        set(onAddress(mChoir), 1.0); set(onAddress(mReverb), 1.0);
+        for (const auto& v : p.values) { if (!std::strcmp(v.first, "choir.mode")) for (const auto& d : choirDefaults((int)v.second)) set(mChoir * 100 + d.first, d.second); if (!std::strcmp(v.first, "reverb.algorithm")) for (const auto& d : reverbDefaults((int)v.second)) set(mReverb * 100 + d.first, d.second); }
+        set(mReverb * 100 + 25, 1.0);
+    }
     for (const auto& v : p.values) if (const ParamDef* d = findParam(v.first)) set(d->address, v.second);
 }
 } // namespace vm
