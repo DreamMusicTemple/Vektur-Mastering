@@ -34,7 +34,7 @@ public:
         q = quality; for (auto& d : line) d.setDelay(latency(q)); inG.set(dbToLin(p[Input])); outG.set(dbToLin(p[Output])); satS.set(p[Saturation]); exS.set(p[Exciter]); spS.set(p[Sparkle]); dbS.set(p[Double]); dtS.set(p[DoubleDetune]); stS.set(p[Stereo]); sprS.set(p[DoubleSpread]); hearS.set(p[EssListen]);
         plos = p[Plosive]; wideMode = p[EssMode] > 0.5; const double ef = p[EssFreq]; if (p[EssDetect] > 0.5) { cSib.highpass(ef * 0.9, 0.707, sr); } else cSib.bandpass(ef, 1.1, sr);
         essThr = p[EssThresh]; essRel = -3 - 20 * p[EssSens]; essRange = p[EssRange]; aE = onePole(p[EssAttack] * 0.001, sr); rE = onePole(p[EssRelease] * 0.001, sr); shG = SvfCoef::warp(ef * 0.72, sr);
-        cWide.highpass(160, 0.707, sr); cLowD.lowpass(125, 0.707, sr); cMid.bandpass(800, 0.35, sr); cBH.highpass(2200, 0.707, sr); cBL.lowpass(700, 0.707, sr); cHi.bandpass(3200, 0.8, sr); cLo.bandpass(450, 0.6, sr); aP = onePole(0.001, sr); rP = onePole(0.07, sr); breath = p[Breath]; clarity = p[Clarity];
+        cWide.highpass(160, 0.707, sr); cLowD.lowpass(125, 0.707, sr); cMid.bandpass(800, 0.35, sr); cBH.highpass(2200, 0.707, sr); cBL.lowpass(700, 0.707, sr); cHi.bandpass(3200, 0.8, sr); cHiPass.highpass(2000, 0.707, sr); cLo.bandpass(450, 0.6, sr); aP = onePole(0.001, sr); rP = onePole(0.07, sr); breath = p[Breath]; clarity = p[Clarity];
         cEx.highpass(p[ExciterFreq], 0.707, sr); cSp.highpass(7500, 0.707, sr); cSide.highpass(220, 0.707, sr); twoV = p[DoubleVoices] < 0.5; dblScale = p[DoubleTime] / 20.0;
         const double voc = linToDb(voiced), foc = p[Focus]; double e[72] = {};
         auto band = [&](int i, int on, int type, double f, double g, double Q, int slope, double dyn, double thr) { double* b = e + i * Equaliser::kPer; b[0] = on; b[1] = type; b[2] = f; b[3] = g; b[4] = Q; b[5] = slope; b[6] = 0; b[7] = dyn; b[8] = thr; };
@@ -62,11 +62,11 @@ public:
             // breath: quiet, unvoiced, and close enough below the singing level not to be room noise
             const double bh = linToDb(fBrH.tick(st[6].tick(cBH, m))), bl = linToDb(fBrL.tick(st[7].tick(cBL, m))), below = linToDb(voiced) - linToDb(w); const double is = clampd((bh - bl + 2) / 5, 0, 1) * clampd((below - 10) / 6, 0, 1) * clampd((48 - below) / 8, 0, 1) * (w > 3e-4 ? 1 : 0);
             const double tb = is * (breath > 0 ? 12 : 20) * breath; brG += (tb - brG) * (std::fabs(tb) > std::fabs(brG) ? brA() : brR()); wB = std::max(wB, std::fabs(brG));
-            if (clarity > 0) { fHi.tick(st[8].tick(cHi, st[11].tick(cHi, m))); fLo.tick(st[9].tick(cLo, st[12].tick(cLo, m))); } heard[i] = sb;
+            if (clarity > 0) { fHi.tick(st[8].tick(cHi, st[11].tick(cHiPass, st[13].tick(cHiPass, m)))); fLo.tick(st[9].tick(cLo, st[12].tick(cLo, m))); } heard[i] = sb;
             if ((tick++ & 3) == 0) { shelf(cS, shG, -redS, false); shelf(cP, SvfCoef::warp(170, sr), -redP, true); wide = dbToLin((wideMode ? -redS : 0) + brG); }
             for (int c = 0; c < 2; c++) { double x = ch[c][i]; x = pl[c].tick(cP, x); const double s = es[c].tick(cS, x); if (!wideMode) x = s; ch[c][i] = x * wide; }
         }
-        const double dull = voiced > 0.003 ? clampd(1.2 * (-11 - (fHi.db() - fLo.db())), 0, 9) * clarity : 0; clar += (dull - clar) * std::min(1.0, n / (0.08 * sr));      // Clarity lifts only as much as the voice is dull; -11 dB is the median 3 kHz / 450 Hz balance of a clean studio voice
+        const double dull = voiced > 0.003 ? clampd(1.2 * (-13 - (fHi.db() - fLo.db())), 0, 9) * clarity : 0; clar += (dull - clar) * std::min(1.0, n / (0.08 * sr));      // Clarity lifts only as much as the voice is dull; -13 dB is the median 3 kHz / 450 Hz balance of a clean studio voice
         eq.process(L, R, n); comp.process(L, R, n);
         for (int i = 0; i < n; i++) {
             const double sm = std::min(1.0, satS.next() * 4), ex = exS.next(), sp = spS.next(); double e1 = 1, e2 = 1, a[2], b[2];
@@ -100,7 +100,7 @@ private:
     }
     double sr = 48000, plos = 0, essThr = -40, essRel = -13, essRange = 8, aE = 0, rE = 0, aP = 0, rP = 0, shG = 0.5, breath = 0, clarity = 0, voiced = 0, lowSlow = 0, redS = 0, redP = 0, brG = 0, clar = 0, wide = 1, drive = 1, bias = 0.3, satComp = 1, dcA = 0, dblScale = 1, dcx[2] = {}, dcy[2] = {};
     double k1 = 0.001, k2 = 1e-5, k3 = 1e-4, k4 = 0.002, k5 = 0.0005; int q = 1, apPos[4] = {}; unsigned tick = 0; size_t dp = 0; bool wideMode = false, twoV = true, exOn = false;
-    Equaliser eq; Compressor comp; Follower fSib, fWide, fLow, fMid, fBrH, fBrL, fHi, fLo, fExA, fExB; SvfCoef cSib, cWide, cLowD, cMid, cBH, cBL, cHi, cLo, cEx, cSp, cSide, cS, cP; SvfState st[13], es[2], pl[2], xa[2], xb[2], xc[2]; Oversampler os[2], ox[2], oy[2]; FixedDelay line[2]; std::vector<double> dbl, apMem; DoubleVoice dv[4];
+    Equaliser eq; Compressor comp; Follower fSib, fWide, fLow, fMid, fBrH, fBrL, fHi, fLo, fExA, fExB; SvfCoef cSib, cWide, cLowD, cMid, cBH, cBL, cHi, cHiPass, cLo, cEx, cSp, cSide, cS, cP; SvfState st[14], es[2], pl[2], xa[2], xb[2], xc[2]; Oversampler os[2], ox[2], oy[2]; FixedDelay line[2]; std::vector<double> dbl, apMem; DoubleVoice dv[4];
     Smooth inG, outG, satS, exS, spS, dbS, dtS, stS, sprS, hearS;
 };
 } // namespace vm
