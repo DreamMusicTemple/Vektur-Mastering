@@ -35,7 +35,8 @@ final class MasteringAUTests: XCTestCase {
         let au = try make(); au.shouldBypassEffect = true
         let x = tone(0.4), y = try render(au, x)[0], lat = Int((au.latency * 48_000).rounded())
         XCTAssertGreaterThan(lat, 0)
-        for i in stride(from: lat + 4000, to: x.count, by: 7) { XCTAssertEqual(y[i], x[i - lat], "sample \(i)"); if y[i] != x[i - lat] { break } }
+        let wrong = (lat + 4000..<x.count).first { y[$0] != x[$0 - lat] }
+        XCTAssertNil(wrong, "first differing sample")
     }
     func testLimiterHoldsCeiling() throws {
         let au = try make(); au.parameter(0)?.value = 18
@@ -83,9 +84,9 @@ final class MasteringAUTests: XCTestCase {
         XCTAssertEqual(au.dsp.moduleOrder, [13, 14, 2, 1, 3, 4, 5, 6, 7, 8, 9, 12])
     }
     func testFactoryPresets() throws {
-        let au = try make(); let list = au.factoryPresets!; XCTAssertGreaterThanOrEqual(list.count, 15); au.parameter(501)?.value = 20
+        let au = try make(); let list = au.factoryPresets!; XCTAssertEqual(list.count, 45); au.parameter(401)?.value = 500      // no factory preset sets crossover 1, so each must return it to its default
         for p in list {
-            au.currentPreset = p; XCTAssertEqual(au.currentPreset?.name, p.name); XCTAssertEqual(au.dsp.value(forParameter: 501), 6, "presets are complete states")
+            au.currentPreset = p; XCTAssertEqual(au.currentPreset?.name, p.name); XCTAssertEqual(au.dsp.value(forParameter: 401), 160, "presets are complete states"); au.parameter(401)?.value = 500
             let y = try render(au, tone(0.25, seconds: 1)); XCTAssertTrue(y[0].allSatisfy(\.isFinite)); XCTAssertGreaterThan(y[0][24_000...].map(abs).max()!, 0.05, p.name); XCTAssertLessThan(y[0].map(abs).max()!, 0.9, p.name)
         }
     }
