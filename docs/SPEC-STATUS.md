@@ -7,7 +7,7 @@ The original product specification governs this project. A row is **Done** only 
 |---|---|---|
 | 1 | Vertical hardware rack, six pages, per-module identity, info button | Not started. The current panel is a temporary engineering panel |
 | 2 | Modular C++ DSP separate from UI; no allocation, locks or I/O when rendering; smoothing; anti-aliasing; denormals; latency | Done for the modules that exist (off-device tests) |
-| 2 | Tail reporting for time-based processors | Partial: fixed 0.25 s until the reverb exists |
+| 2 | Tail reporting for time-based processors | Done: follows algorithm, decay, pre-delay and feedback; endless tails report 60 s |
 | 3.1 | Input gain, balance, DC filter, mono, peak metering | Done |
 | 3.2 | Mastering EQ: all filter types, dynamic, mid/side, slopes, accurate response read-out | Done in the engine. Graphic display not started |
 | 3.3 | Clean, bus, glue, parallel, multiband, mid/side compression; sidechain filter; linking | Done |
@@ -18,14 +18,17 @@ The original product specification governs this project. A row is **Done** only 
 | 3.8 | Mastering assistant (suggests only) | Not started |
 | 4 | Vocal engine | Not started |
 | 5 | Choir engine | Not started |
-| 6 | Reverb engine, all five families, four quality levels, Interstellar integration | Not started. Interstellar inspected; its tests pass |
+| 6.1-6.5 | 40 reverb algorithms in five families | Done in the engine, measured. Not yet judged by ear |
+| 6.6 | Essential controls, early/late balance, stable feedback, build-up protection | Done. Some controls apply only to certain families (listed in `REVERB.md`); the final rack must grey those out |
+| 6.7 | ECO / STUDIO / ULTRA / MAXIMUM, algorithm-appropriate | Done |
+| 6.8 | Interstellar integration | Done as a 41st algorithm using the shipping engine, byte for byte. Its LFOs, segment controls and visuals are not exposed |
 | 7.1 | Transient shaping, parallel | Done |
 | 7.2 | Three / four band dynamics | Done in the engine |
 | 7.3 | Heat: tape-, valve-, transistor-inspired | Done. No hardware authenticity is claimed |
 | 7.4 | Smash | Done |
 | 7.5 | Soft / hard clipping, oversampled | Done. Distortion monitoring is a clip-amount read-out only |
-| 8 | Width, mid/side, correlation, phase warning, bass mono, balance | Partial: vectorscope and stereo reverb management not started |
-| 9 | Enable, bypass, reorder, save, compare; latency compensation | Partial: parallel routing exists as per-module mix; vocal, choir and reverb sends not started |
+| 8 | Width, mid/side, correlation, phase warning, bass mono, balance | Partial: vectorscope not started. The reverb has its own width control |
+| 9 | Enable, bypass, reorder, save, compare; latency compensation | Partial: parallel routing exists as per-module mix; the reverb works as insert or send; vocal and choir sends not started |
 | 10 | Presets | Partial: host user presets and versioned state. Factory library, import, export, snapshots not started |
 | 11 | Quality scaling, low CPU | Partial: measured off-device only |
 | 12 | AUv3 and standalone on one DSP core, automation, state, latency, tail, formats | Partial: implemented; see the Build workflow for simulator results. Not tested in a DAW |

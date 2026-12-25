@@ -62,19 +62,51 @@
  ok  host bypass = bit-exact, modules running     0 samples differ
  ok  same sound at any 32-multiple buffer         512 vs 32: 0.0e+00
  ok  odd buffer size (77)                         peak 0.378
- ok  random automation + reordering               finite, peak 0.37, recoveries 0
+ ok  random automation + reordering               finite, peak 0.72, recoveries 0
  ok  no memory allocation while rendering         0 allocations
  ok  NaN / Inf input                              output stays finite and recovers
  ok  module on/off is click-free                  largest step 1.1x the steady sine
  ok  matched A/B                                  processed -8.9, original -8.9 LUFS
  ok  invalid order / address rejected             
- ok  parameter addresses unique                   168 parameters
+ ok  parameter addresses unique                   194 parameters
 == CPU on this machine (one core, 128-frame buffers, every module on)
-     48000 Hz Eco       7.1 % of real time (worst buffer 117 %)
-     48000 Hz Studio   10.3 % of real time (worst buffer 21 %)
-     48000 Hz Ultra    13.1 % of real time (worst buffer 27 %)
-     96000 Hz Eco      14.3 % of real time (worst buffer 30 %)
-     96000 Hz Studio   20.7 % of real time (worst buffer 40 %)
-     96000 Hz Ultra    26.1 % of real time (worst buffer 53 %)
+     48000 Hz Eco       3.8 % of real time (worst buffer 52 %)
+     48000 Hz Studio    5.7 % of real time (worst buffer 23 %)
+     48000 Hz Ultra     7.2 % of real time (worst buffer 48 %)
+     96000 Hz Eco       7.6 % of real time (worst buffer 26 %)
+     96000 Hz Studio   11.3 % of real time (worst buffer 74 %)
+     96000 Hz Ultra    13.8 % of real time (worst buffer 29 %)
 
 65 checks, 0 failed
+== Decay time follows the control (1 kHz octave, damping off)
+ ok  Small Room                                0.6->0.61 2.0->2.02 6.0->6.10 s
+ ok  Hall                                      0.6->0.61 2.0->1.98 6.0->6.07 s
+ ok  Cathedral                                 0.6->0.57 2.0->2.04 6.0->6.00 s
+ ok  Plate                                     0.6->0.55 2.0->2.01 6.0->5.98 s
+ ok  Spring                                    0.6->0.63 2.0->2.03 6.0->5.92 s
+ ok  Vintage Digital                           0.6->0.64 2.0->2.02 6.0->6.05 s
+ ok  Studio Digital                            0.6->0.62 2.0->2.07 6.0->6.21 s
+ ok  Shimmer                                   0.6->0.62 2.0->2.01 6.0->5.94 s
+ ok  Grain Clouds                              0.6->0.76 2.0->1.96 6.0->5.91 s
+ ok  Spectral Diffusion                        0.6->0.58 2.0->2.01 6.0->5.95 s
+ ok  Hall at 44.1 / 96 kHz, Eco and Maximum    2.00 1.97 1.99 1.96 s (want 2)
+ ok  low / high decay multipliers             63 Hz 3.41 s, 8 kHz 0.99 s
+== Freeze holds
+ ok  level after 30 s, all algorithms         largest change 0.95 dB
+== Stability
+ ok  every control at maximum, 24 s           highest peak 3.8 (input 0.7)
+ ok  80% feedback still dies away             at least 40 dB down after 24 s
+== Cleanliness
+ ok  pitch shifter                            +12 st level -0.1 dB, 9 kHz +24 st (would alias) -40 dB
+ ok  pitch shifter                            +12 st level 0.4 dB, 9 kHz +24 st (would alias) -40 dB
+ ok  frequency shifter                        wanted side -0.0 dB, mirror image -49 dB
+ ok  mono compatible (mono noise in)          no algorithm below -0.3 correlation
+== Switching and automation
+ ok  switching algorithm, size, decay, pre-delay loudest click residue -39 dBFS
+ ok  no memory allocation                     0
+     slowest 32-frame slice 0.64 ms
+ ok  shared memory never overflows, 44.1-192 kHz  2.5 MB 2.7 MB 5.3 MB 10.7 MB
+== In the rack
+ ok  tail continues after the input stops     peak 0.059, reported tail 3.3 s
+
+23 checks, 0 failed

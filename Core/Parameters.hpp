@@ -2,11 +2,15 @@
 // address = module * 100 + index. Addresses and ids are PERMANENT after the first release: append only.
 #pragma once
 #include "Common.hpp"
+#include "ReverbAlgorithms.hpp"
 #include <cstring>
 #include <string>
 namespace vm {
-enum ModuleId { mInput = 0, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mLimiter, mGlobal, kModuleCount };
-constexpr int kFirstMovable = mEq, kMovable = 9;                // mEq ... mStereo can be reordered; input first, limiter last
+enum ModuleId { mInput = 0, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mLimiter, mGlobal, mReverb, kModuleCount };
+constexpr int kMovable = 10;                                    // everything except input (first) and limiter (last)
+constexpr int kDefaultOrder[kMovable] = {mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mReverb};
+inline bool isMovable(int m) { return (m >= mEq && m <= mStereo) || m == mReverb; }
+inline bool isProcessor(int m) { return isMovable(m) || m == mLimiter; }
 struct ParamDef { int address; std::string id, name, unit; double min, max, def; const char* labels; bool log; };
 
 inline const std::vector<ParamDef>& paramTable() {
@@ -52,9 +56,22 @@ inline const std::vector<ParamDef>& paramTable() {
         mod(mGlobal, "global");
         add("output", "Output", "dB", -24, 24, 0); add("quality", "Quality", "", 0, 2, 1, "Eco|Studio|Ultra"); add("compare", "Compare (matched)", "", 0, 1, 0, onoff);
         for (int k = mEq; k <= mLimiter; k++) { static const char* n[] = {"", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter"}; add(std::string("on") + std::to_string(k), std::string(n[k]) + " On", "", 0, 1, (k == mEq || k == mStereo || k == mLimiter) ? 1 : 0, onoff); }
+        i++;                                                    // 1113 would belong to the global row
+        add("on12", "Reverb On", "", 0, 1, 0, onoff);
+        mod(mReverb, "reverb");
+        static const std::string names = [] { std::string s; for (const auto& a : kRvAlgos) { if (!s.empty()) s += '|'; s += a.name; } return s; }();
+        const RvDefaults& d = kRvAlgos[5].d;                    // Hall
+        add("algorithm", "Reverb Algorithm", "", 0, kRvCount - 1, 5, names.c_str()); add("quality", "Reverb Quality", "", 0, 3, 1, "Eco|Studio|Ultra|Maximum"); add("routing", "Reverb Routing", "", 0, 1, 0, "Insert|Send"); add("mix", "Reverb Wet/Dry", "", 0, 1, 0.25);
+        add("predelay", "Reverb Pre-delay", "ms", 0, 500, d.pre); add("decay", "Reverb Decay", "s", 0.1, 60, d.decay, nullptr, true); add("size", "Reverb Size", "x", 0.25, 2, d.size, nullptr, true); add("diffusion", "Reverb Diffusion", "", 0, 1, d.diffusion); add("density", "Reverb Density", "", 0, 1, d.density);
+        add("damping", "Reverb Damping", "", 0, 1, d.damping); add("dampfreq", "Reverb Damping Frequency", "Hz", 500, 16000, 5000, nullptr, true); add("early", "Reverb Early Reflections", "", 0, 1, d.early); add("late", "Reverb Late Reflections", "", 0, 1, d.late); add("balance", "Reverb Early/Late Balance", "", -1, 1, 0);
+        add("moddepth", "Reverb Modulation Depth", "", 0, 1, d.modDepth); add("modrate", "Reverb Modulation Rate", "Hz", 0.02, 5, d.modRate, nullptr, true); add("width", "Reverb Stereo Width", "", 0, 2, d.width); add("low", "Reverb Low Decay", "x", 0.25, 1.9, d.low, nullptr, true); add("high", "Reverb High Decay", "x", 0.1, 1.5, d.high, nullptr, true);
+        add("feedback", "Reverb Feedback", "", 0, 1, 0); add("freeze", "Reverb Freeze", "", 0, 1, 0, onoff); add("pitch", "Reverb Pitch Shift", "st", -24, 24, 12); add("shimmer", "Reverb Shimmer Amount", "", 0, 1, 0); add("shift", "Reverb Frequency Shift", "Hz", -500, 500, 40); add("lowcut", "Reverb Low Cut", "Hz", 20, 800, 40, nullptr, true);
         return t; }();
     return table;
 }
 constexpr int gOutput = mGlobal * 100, gQuality = gOutput + 1, gCompare = gOutput + 2, gOnFirst = gOutput + 3;
 inline int onAddress(int module) { return gOnFirst + module - mEq; }
+/// The settings an algorithm starts from, as (parameter index, value). The interface applies them when an algorithm is picked.
+inline std::array<std::pair<int, float>, 16> reverbDefaults(int algorithm) { const RvDefaults& d = kRvAlgos[(int)clampd(algorithm, 0, kRvCount - 1)].d;
+    return {{{4, d.pre}, {5, d.decay}, {6, d.size}, {7, d.diffusion}, {8, d.density}, {9, d.damping}, {11, d.early}, {12, d.late}, {14, d.modDepth}, {15, d.modRate}, {16, d.width}, {17, d.low}, {18, d.high}, {19, d.feedback}, {21, d.pitch}, {22, d.shimmer}}}; }
 } // namespace vm

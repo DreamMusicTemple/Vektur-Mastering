@@ -48,6 +48,22 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
     });
     return list;
 }
++ (NSArray<NSString *> *)reverbFamilies {
+    NSMutableArray *a = [NSMutableArray array];
+    for (const auto &r : vm::kRvAlgos) [a addObject:[NSString stringWithUTF8String:r.family]];
+    return a;
+}
++ (NSDictionary<NSNumber *, NSNumber *> *)reverbStartForAlgorithm:(NSInteger)algorithm {
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    for (const auto &p : vm::reverbDefaults((int)algorithm)) d[@(vm::mReverb * 100 + p.first)] = @(p.second);
+    return d;
+}
++ (NSArray<NSNumber *> *)defaultModuleOrder {
+    NSMutableArray *a = [NSMutableArray array];
+    for (int m : vm::kDefaultOrder) [a addObject:@(m)];
+    return a;
+}
+- (double)tailSeconds { return _state->rack.tailSeconds(); }
 - (void)setParameter:(AUParameterAddress)address value:(AUValue)value { _state->rack.setParameter((int)address, value); }
 - (AUValue)valueForParameter:(AUParameterAddress)address { return (AUValue)_state->rack.getParameter((int)address); }
 - (NSArray<NSNumber *> *)moduleOrder {

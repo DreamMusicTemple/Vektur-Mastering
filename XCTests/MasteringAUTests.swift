@@ -43,16 +43,16 @@ final class MasteringAUTests: XCTestCase {
         XCTAssertLessThanOrEqual(peak, pow(10, -1.0 / 20)); XCTAssertGreaterThan(peak, 0.7)
     }
     func testStateRoundTrip() throws {
-        let a = try make(); a.parameter(501)?.value = 13; a.parameter(1101)?.value = 2; a.dsp.moduleOrder = [9, 8, 7, 6, 5, 4, 3, 2, 1]
+        let a = try make(); a.parameter(501)?.value = 13; a.parameter(1101)?.value = 2; a.dsp.moduleOrder = [12, 9, 8, 7, 6, 5, 4, 3, 2, 1]
         let data = try PropertyListSerialization.data(fromPropertyList: a.fullState!, format: .binary, options: 0)
         let b = try make(); b.fullState = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         XCTAssertEqual(b.dsp.value(forParameter: 501), 13); XCTAssertEqual(b.dsp.value(forParameter: 1101), 2)
-        XCTAssertEqual(b.dsp.moduleOrder, [9, 8, 7, 6, 5, 4, 3, 2, 1]); XCTAssertEqual(a.latency, b.latency)
+        XCTAssertEqual(b.dsp.moduleOrder, [12, 9, 8, 7, 6, 5, 4, 3, 2, 1]); XCTAssertEqual(a.latency, b.latency)
     }
     func testDamagedStateIsHarmless() throws {
         let au = try make()
         au.fullState = [MasteringAudioUnit.stateKey: ["heat.drive": NSNumber(value: Double.nan), "unknown": 5, "limit.ceiling": 900], MasteringAudioUnit.orderKey: [1, 1, 1]]
-        XCTAssertEqual(au.dsp.value(forParameter: 501), 6); XCTAssertEqual(au.dsp.value(forParameter: 1002), 0); XCTAssertEqual(Set(au.dsp.moduleOrder).count, 9)
+        XCTAssertEqual(au.dsp.value(forParameter: 501), 6); XCTAssertEqual(au.dsp.value(forParameter: 1002), 0); XCTAssertEqual(Set(au.dsp.moduleOrder).count, 10)
     }
     func testFormatsAndBufferSizes() throws {
         for rate in [44_100.0, 48_000, 96_000] { for (i, o) in [(1, 1), (1, 2), (2, 2)] { for block in [64, 333, 512] {
@@ -61,10 +61,26 @@ final class MasteringAUTests: XCTestCase {
         } } }
     }
     func testFourInstancesCPU() throws {
-        let units = try (0..<4).map { _ -> MasteringAudioUnit in let u = try make(); for m in 1...10 { u.parameter(AUParameterAddress(1102 + m))?.value = 1 }; return u }
+        let units = try (0..<4).map { _ -> MasteringAudioUnit in let u = try make(); for m in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12] { u.parameter(AUParameterAddress(1102 + m))?.value = 1 }; return u }
         func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }   // ignores other work on the shared test machine
         let x = tone(0.3, seconds: 5), t0 = cpu(); for u in units { _ = try render(u, x, block: 256) }
         print(String(format: "VM-RESULT 4 instances, every module on: %.1f %% of real time in total", (cpu() - t0) / 5 * 100))
+    }
+    func testEveryReverbAlgorithm() throws {
+        let au = try make(); au.parameter(1114)?.value = 1; au.parameter(1203)?.value = 1
+        let x = tone(0.3, seconds: 2) + [Float](repeating: 0, count: 24_000); var worst = (0.0, "")
+        for (i, name) in MasteringAudioUnit.infoByAddress[1200]!.labels.enumerated() {
+            au.selectReverb(i); XCTAssertGreaterThan(au.tailTime, 0.3)
+            var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); let t0 = Double(t.tv_sec) + Double(t.tv_nsec) / 1e9
+            let y = try render(au, x); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); let cpu = (Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 - t0) / 2.5 * 100
+            if cpu > worst.0 { worst = (cpu, name) }
+            XCTAssertTrue(y[0].allSatisfy(\.isFinite), name); XCTAssertGreaterThan(y[0][72_000...].map(abs).max()!, 0.005, name)
+        }
+        print(String(format: "VM-RESULT 41 reverbs rendered; costliest with EQ, stereo and limiter on: %@ %.1f %%", worst.1, worst.0))
+    }
+    func testOlderProjectGainsReverbAtTheEnd() throws {
+        let au = try make(); var s = au.fullState!; s[MasteringAudioUnit.orderKey] = [2, 1, 3, 4, 5, 6, 7, 8, 9] as [NSNumber]; au.fullState = s
+        XCTAssertEqual(au.dsp.moduleOrder, [2, 1, 3, 4, 5, 6, 7, 8, 9, 12])
     }
     func testEveryParameterHasTextAndUniqueName() {
         XCTAssertEqual(Set(MasteringAudioUnit.infos.map(\.identifier)).count, MasteringAudioUnit.infos.count)

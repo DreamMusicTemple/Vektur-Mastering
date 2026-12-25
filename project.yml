@@ -1,5 +1,8 @@
 # Vektur Mastering, described for XcodeGen:  brew install xcodegen && xcodegen
 name: VekturMastering
+x-sources:
+  - &core { path: Core, excludes: ["Interstellar/**"] }
+  - &star { path: Core/Interstellar, group: Core, compilerFlags: ["-ffp-contract=off"] }   # as in the shipping app, so it sounds the same
 options: { bundleIdPrefix: com.dreammusictemple, deploymentTarget: { iOS: "17.0" }, createIntermediateGroups: true }
 settings:
   base:
@@ -18,7 +21,7 @@ targets:
   VekturMastering:
     type: application
     platform: iOS
-    sources: [App, Core, Bridge, AU, Panel]
+    sources: [App, *core, *star, Bridge, AU, Panel]
     dependencies: [{ target: VekturMasteringAU }]
     info:
       path: App/Info.plist
@@ -37,7 +40,7 @@ targets:
   VekturMasteringAU:
     type: app-extension
     platform: iOS
-    sources: [Extension, Core, Bridge, AU, Panel]
+    sources: [Extension, *core, *star, Bridge, AU, Panel]
     info:
       path: Extension/Info.plist
       properties:
@@ -54,5 +57,5 @@ targets:
   VekturMasteringTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [XCTests, Core, Bridge, AU]
+    sources: [XCTests, *core, *star, Bridge, AU]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.dreammusictemple.vekturmastering.tests, GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO } }

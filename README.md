@@ -1,7 +1,7 @@
 # Vektur Mastering
 
 Professional mastering, vocal, choir and reverb suite for iPad and iPhone (standalone and AUv3), in development.
-What exists today is the mastering and dynamics engine, an AUv3 / standalone shell and a temporary test panel.
+What exists today is the mastering and dynamics engine, the reverb engine (41 algorithms), an AUv3 / standalone shell and a temporary test panel.
 `docs/SPEC-STATUS.md` tracks every part of the specification. Not yet tested on a real iPad or in a DAW.
 
 `brew install xcodegen && xcodegen` creates the Xcode project. The Build workflow does the same on GitHub's Macs.
@@ -16,11 +16,13 @@ What exists today is the mastering and dynamics engine, an AUv3 / standalone she
 | File | What |
 |---|---|
 | `Core/Rack.hpp` | Entry point: ordering, bypass, latency, matched A/B, telemetry |
-| `Core/Parameters.hpp` | The single parameter table (168). Addresses are permanent after release |
+| `Core/Parameters.hpp` | The single parameter table (194). Addresses are permanent after release |
 | `Core/Equaliser.hpp` | 8 bands: parametric, dynamic, mid/side, 12-48 dB/oct |
 | `Core/Dynamics.hpp` | Compressor (Clean / Bus / Glue), Vari-Mu, Multiband, Transient |
 | `Core/Saturation.hpp` | Heat, Clipper, Smash |
 | `Core/Output.hpp` | Stereo field, true-peak limiter, loudness and correlation meters |
+| `Core/Reverb*.hpp` | Reverb module, engines, algorithm table (see `docs/REVERB.md`) |
+| `Core/Interstellar/` | The Vektur Interstellar engine, unmodified |
 | `Core/Common.hpp` | Filters, oversampling, true-peak detector |
 
 Run `Tests/run_tests.sh` (needs clang++). `SAN=1 Tests/run_tests.sh` adds memory and undefined-behaviour checks (needs g++).

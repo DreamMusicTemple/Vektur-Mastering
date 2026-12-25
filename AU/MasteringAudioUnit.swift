@@ -53,7 +53,7 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
 
     static let infos: [VMParameterInfo] = VMBridge.parameters
     static let infoByAddress = Dictionary(uniqueKeysWithValues: infos.map { ($0.address, $0) })
-    static let moduleNames = ["Input", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter", "Global"]
+    static let moduleNames = ["Input", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter", "Global", "Reverb"]
 
     private static func makeTree() -> AUParameterTree {
         let groups: [AUParameterGroup] = moduleNames.indices.map { m in
@@ -76,7 +76,9 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
     static func format(_ address: AUParameterAddress, _ v: AUValue) -> String {
         guard let i = infoByAddress[address] else { return "" }
         if !i.labels.isEmpty { return i.labels[min(i.labels.count - 1, max(0, Int((v - (i.identifier == "mb.bands" ? 3 : i.minimum)).rounded())))] }
-        if i.unit == "Hz" { return v >= 1000 ? String(format: "%.2f kHz", v / 1000) : String(format: "%.0f Hz", v) }
+        if i.unit == "Hz" { return abs(v) < 10 ? String(format: "%.2f Hz", v) : abs(v) >= 1000 ? String(format: "%.2f kHz", v / 1000) : String(format: "%.0f Hz", v) }
+        if i.unit == "s" { return String(format: v < 10 ? "%.2f s" : "%.0f s", v) }
+        if i.unit == "st" { return String(format: "%+.1f st", v) }
         if i.unit == "ms" { return String(format: v < 10 ? "%.2f ms" : "%.0f ms", v) }
         if i.unit.hasPrefix("dB") { return String(format: "%.1f ", v) + i.unit }
         if i.unit == ":1" { return String(format: "%.1f:1", v) }
@@ -95,7 +97,7 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
     public override var channelCapabilities: [NSNumber]? { [1, 1, 1, 2, 2, 2] }
     public override var canProcessInPlace: Bool { true }
     public override var latency: TimeInterval { Double(dsp.latencyFrames) / outputBus.format.sampleRate }
-    public override var tailTime: TimeInterval { 0.25 }     // filters ringing out; there is no reverb yet
+    public override var tailTime: TimeInterval { dsp.tailSeconds }     // 60 s stands for an endless tail (Freeze, Infinite)
     public override var shouldBypassEffect: Bool { didSet { dsp.bypass = shouldBypassEffect } }
 
     public override func allocateRenderResources() throws {
@@ -137,14 +139,22 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
                 let v = (values[i.identifier] as? NSNumber)?.floatValue ?? i.defaultValue
                 parameter(i.address)?.value = v.isFinite ? min(i.maximum, max(i.minimum, v)) : i.defaultValue
             }
-            if let order = state[Self.orderKey] as? [NSNumber] { dsp.moduleOrder = order }
+            if var order = state[Self.orderKey] as? [NSNumber] {   // modules newer than the saved project go to the end
+                order += VMBridge.defaultModuleOrder.filter { !order.contains($0) }
+                dsp.moduleOrder = order
+            }
             _currentPreset = nil
             if let callback = onStateRestored { DispatchQueue.main.async(execute: callback) }
         }
     }
+    /// Picks a reverb algorithm and its starting settings, as a hardware unit's program knob would.
+    func selectReverb(_ algorithm: Int) {
+        parameter(1200)?.value = AUValue(algorithm)
+        for (address, value) in VMBridge.reverbStart(forAlgorithm: algorithm) { parameter(address.uint64Value)?.value = value.floatValue }
+    }
     func resetToDefaults() {
         for i in Self.infos { parameter(i.address)?.value = i.defaultValue }
-        dsp.moduleOrder = (1...9).map { NSNumber(value: $0) }
+        dsp.moduleOrder = VMBridge.defaultModuleOrder
         onStateRestored?()
     }
 }

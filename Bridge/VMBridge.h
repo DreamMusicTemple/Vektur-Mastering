@@ -21,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 typedef struct {
     float inPeak[2], outPeak[2];        // linear
     float vu, correlation, matchDb;
-    float gainReduction[12], bandReduction[4];
+    float gainReduction[13], bandReduction[4];
     double momentary, shortTerm, integrated, range, truePeak, samplePeak, crest;   // -infinity when nothing measured yet
     int phaseWarning, recoveries;
 } VMMeters;
@@ -31,7 +31,13 @@ typedef struct {
 
 - (void)setParameter:(AUParameterAddress)address value:(AUValue)value;
 - (AUValue)valueForParameter:(AUParameterAddress)address;
-/// Module numbers (1...9) in processing order.
+/// Reverb family of each algorithm, in algorithm order.
+@property (class, nonatomic, readonly) NSArray<NSString *> *reverbFamilies;
+/// Settings an algorithm starts from: parameter address to value.
++ (NSDictionary<NSNumber *, NSNumber *> *)reverbStartForAlgorithm:(NSInteger)algorithm;
+@property (class, nonatomic, readonly) NSArray<NSNumber *> *defaultModuleOrder;
+@property (nonatomic, readonly) double tailSeconds;
+/// Module numbers in processing order: every module except input, limiter and global.
 @property (nonatomic, copy) NSArray<NSNumber *> *moduleOrder;
 @property (nonatomic) BOOL bypass;
 @property (nonatomic, readonly) NSInteger latencyFrames;

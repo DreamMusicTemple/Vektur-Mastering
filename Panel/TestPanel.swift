@@ -38,21 +38,36 @@ struct TestPanel: View {
                     HStack { Image(systemName: open == module ? "chevron.down" : "chevron.right"); Text(title).font(.headline); Spacer() }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("module-\(module)")
-                if (1...10).contains(module) { Reduction(meters: meters, module: module) }
+                if module != 0 && module != 11 { Reduction(meters: meters, module: module) }
                 if movable {
                     Button { model.move(module, by: -1) } label: { Image(systemName: "arrow.up").frame(width: 36, height: 44) }.accessibilityLabel("Move \(title) earlier")
                     Button { model.move(module, by: 1) } label: { Image(systemName: "arrow.down").frame(width: 36, height: 44) }.accessibilityLabel("Move \(title) later")
                 }
-                if (1...10).contains(module) { Toggle(title, isOn: bool(AUParameterAddress(1102 + module))).labelsHidden() }
+                if module != 0 && module != 11 { Toggle(title, isOn: bool(AUParameterAddress(1102 + module))).labelsHidden() }
             }
             if open == module {
                 ForEach(MasteringAudioUnit.infos.filter { $0.module == module && !(module == 11 && $0.address > 1101) }, id: \.address) { info in
-                    ParameterRow(info: info, value: Binding(get: { model.values[info.address] ?? info.defaultValue }, set: { model.set(info.address, $0) }))
+                    if info.address == 1200 { AlgorithmRow(names: info.labels, selected: Int(model.values[1200] ?? 5)) { model.au.selectReverb($0); model.reload() } } else { ParameterRow(info: info, value: Binding(get: { model.values[info.address] ?? info.defaultValue }, set: { model.set(info.address, $0) })) }
                 }
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.15)))
+    }
+}
+
+private struct AlgorithmRow: View {
+    let names: [String], selected: Int, pick: (Int) -> Void
+    private static let families = VMBridge.reverbFamilies
+    var body: some View {
+        HStack {
+            Text("Algorithm").font(.subheadline); Spacer()
+            Menu(names.indices.contains(selected) ? names[selected] : "") {
+                ForEach(["Acoustic", "Classic", "Shimmer", "Granular", "Spectral", "Vektur"], id: \.self) { family in
+                    Section(family) { ForEach(names.indices.filter { Self.families[$0] == family }, id: \.self) { i in Button(names[i]) { pick(i) } } }
+                }
+            }.accessibilityIdentifier("reverb-algorithm")
+        }
     }
 }
 
