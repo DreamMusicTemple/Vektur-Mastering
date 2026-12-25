@@ -61,11 +61,13 @@ jobs:
       - name: Audio unit tests (iPad simulator, Release)
         if: matrix.task == 'tests'
         run: |
+          set +e
           eval "$(python3 tools/ci/pick_simulators.py | grep IPAD_ID)"
           xcodebuild test-without-building -project VekturMastering.xcodeproj -scheme VekturMastering -configuration Release -destination "id=$IPAD_ID" \
-            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" > "$RUNNER_TEMP/test.log" 2>&1 || true
-          grep -E "error:|VM-RESULT|Test Case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" "$RUNNER_TEMP/test.log" | sort -u | head -60
-          grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log"
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" > "$RUNNER_TEMP/test.log" 2>&1; RESULT=$?
+          grep -E "error:|VM-RESULT|Test Case .*(passed|failed)|TEST .*(SUCCEEDED|FAILED)" "$RUNNER_TEMP/test.log" | sort -u | head -60
+          grep -E "Executed [0-9]+ tests" "$RUNNER_TEMP/test.log" | tail -1
+          exit $RESULT      # the test runner's own verdict
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "build-${{ matrix.task }}", path: "${{ runner.temp }}/*.log", if-no-files-found: ignore, retention-days: 14 }
