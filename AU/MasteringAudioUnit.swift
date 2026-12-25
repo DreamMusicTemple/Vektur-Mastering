@@ -53,7 +53,7 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
 
     static let infos: [VMParameterInfo] = VMBridge.parameters
     static let infoByAddress = Dictionary(uniqueKeysWithValues: infos.map { ($0.address, $0) })
-    static let moduleNames = ["Input", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter", "Global", "Reverb"]
+    static let moduleNames = ["Input", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter", "Global", "Reverb", "Vocal"]
 
     private static func makeTree() -> AUParameterTree {
         let groups: [AUParameterGroup] = moduleNames.indices.map { m in
@@ -79,11 +79,12 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
         if i.unit == "Hz" { return abs(v) < 10 ? String(format: "%.2f Hz", v) : abs(v) >= 1000 ? String(format: "%.2f kHz", v / 1000) : String(format: "%.0f Hz", v) }
         if i.unit == "s" { return String(format: v < 10 ? "%.2f s" : "%.0f s", v) }
         if i.unit == "st" { return String(format: "%+.1f st", v) }
+        if i.unit == "ct" { return String(format: "%.0f cents", v) }
         if i.unit == "ms" { return String(format: v < 10 ? "%.2f ms" : "%.0f ms", v) }
         if i.unit.hasPrefix("dB") { return String(format: "%.1f ", v) + i.unit }
         if i.unit == ":1" { return String(format: "%.1f:1", v) }
         if i.unit == "x" { return String(format: "%.2fx", v) }
-        if i.identifier.hasPrefix("eq.q") { return String(format: "%.2f", v) }
+        if (i.identifier.hasPrefix("eq.q") || i.identifier.hasPrefix("vocal.q")) { return String(format: "%.2f", v) }
         return String(format: "%.0f %%", v * 100)
     }
 
@@ -117,11 +118,20 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
     // MARK: State
 
     public override var supportsUserPresets: Bool { true }
+    public override var factoryPresets: [AUAudioUnitPreset]? {
+        VMBridge.factoryPresets.enumerated().map { let p = AUAudioUnitPreset(); p.number = $0.offset; p.name = $0.element.name; return p }
+    }
+    func applyFactoryPreset(_ index: Int) {
+        for (address, value) in VMBridge.factoryPresets[index].values { parameter(address.uint64Value)?.value = value.floatValue }
+        dsp.moduleOrder = VMBridge.defaultModuleOrder
+        if let callback = onStateRestored { DispatchQueue.main.async(execute: callback) }
+    }
     public override var currentPreset: AUAudioUnitPreset? {
         get { _currentPreset }
         set {
             guard let preset = newValue else { _currentPreset = nil; return }
-            if preset.number < 0, let state = try? presetState(for: preset) { fullState = state; _currentPreset = preset }
+            if preset.number >= 0, VMBridge.factoryPresets.indices.contains(preset.number) { applyFactoryPreset(preset.number); _currentPreset = preset }
+            else if preset.number < 0, let state = try? presetState(for: preset) { fullState = state; _currentPreset = preset }
         }
     }
     public override var fullState: [String: Any]? {
@@ -139,8 +149,9 @@ public final class MasteringAudioUnit: AUAudioUnit, @unchecked Sendable {
                 let v = (values[i.identifier] as? NSNumber)?.floatValue ?? i.defaultValue
                 parameter(i.address)?.value = v.isFinite ? min(i.maximum, max(i.minimum, v)) : i.defaultValue
             }
-            if var order = state[Self.orderKey] as? [NSNumber] {   // modules newer than the saved project go to the end
-                order += VMBridge.defaultModuleOrder.filter { !order.contains($0) }
+            if var order = state[Self.orderKey] as? [NSNumber] {   // modules newer than the saved project: vocal goes first, others last
+                let missing = VMBridge.defaultModuleOrder.filter { !order.contains($0) }
+                order = missing.filter { $0 == 13 } + order + missing.filter { $0 != 13 }
                 dsp.moduleOrder = order
             }
             _currentPreset = nil

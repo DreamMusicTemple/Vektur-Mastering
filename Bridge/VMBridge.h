@@ -21,12 +21,19 @@ NS_ASSUME_NONNULL_BEGIN
 typedef struct {
     float inPeak[2], outPeak[2];        // linear
     float vu, correlation, matchDb;
-    float gainReduction[13], bandReduction[4];
+    float gainReduction[14], bandReduction[4], vocalReduction[4];   // vocal: de-esser, plosive, compressor, breath
     double momentary, shortTerm, integrated, range, truePeak, samplePeak, crest;   // -infinity when nothing measured yet
     int phaseWarning, recoveries;
 } VMMeters;
 
+@interface VMFactoryPreset : NSObject
+@property (nonatomic, readonly, copy) NSString *category, *name, *summary;
+/// Parameter address to value, complete.
+@property (nonatomic, readonly, copy) NSDictionary<NSNumber *, NSNumber *> *values;
+@end
+
 @interface VMBridge : NSObject
+@property (class, nonatomic, readonly) NSArray<VMFactoryPreset *> *factoryPresets;
 @property (class, nonatomic, readonly) NSArray<VMParameterInfo *> *parameters;
 
 - (void)setParameter:(AUParameterAddress)address value:(AUValue)value;

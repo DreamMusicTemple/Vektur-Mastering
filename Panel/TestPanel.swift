@@ -13,6 +13,9 @@ struct TestPanel: View {
                 MeterStrip(meters: meters) { model.au.dsp.resetLoudness() }
                 HStack {
                     Toggle("Compare with original (level-matched)", isOn: bool(1102)).font(.footnote)
+                    Menu("Presets") {
+                        ForEach(VMBridge.factoryPresets.indices, id: \.self) { i in Button(VMBridge.factoryPresets[i].name) { let p = AUAudioUnitPreset(); p.number = i; p.name = VMBridge.factoryPresets[i].name; model.au.currentPreset = p } }
+                    }.font(.footnote).accessibilityIdentifier("presets")
                     Button("Reset all") { model.au.resetToDefaults() }.font(.footnote)
                 }
                 card(11, title: "Output and quality", movable: false)
@@ -46,6 +49,7 @@ struct TestPanel: View {
                 if module != 0 && module != 11 { Toggle(title, isOn: bool(AUParameterAddress(1102 + module))).labelsHidden() }
             }
             if open == module {
+                if module == 13 { VocalActivity(meters: meters) }
                 ForEach(MasteringAudioUnit.infos.filter { $0.module == module && !(module == 11 && $0.address > 1101) }, id: \.address) { info in
                     if info.address == 1200 { AlgorithmRow(names: info.labels, selected: Int(model.values[1200] ?? 5)) { model.au.selectReverb($0); model.reload() } } else { ParameterRow(info: info, value: Binding(get: { model.values[info.address] ?? info.defaultValue }, set: { model.set(info.address, $0) })) }
                 }
@@ -96,6 +100,15 @@ private struct ParameterRow: View {
         if info.logarithmic { return Binding(get: { log(max(value, lo) / lo) / log(hi / lo) }, set: { value = lo * pow(hi / lo, $0) }) }
         return Binding(get: { (value - lo) / (hi - lo) }, set: { value = lo + $0 * (hi - lo) })
     }
+}
+
+private struct VocalActivity: View {
+    @ObservedObject var meters: MeterModel
+    var body: some View {
+        let v = meters.m.vocalReduction
+        HStack { item("De-ess", v.0); item("Pop", v.1); item("Comp", v.2); item("Breath", v.3) }.font(.caption).monospacedDigit()
+    }
+    private func item(_ name: String, _ db: Float) -> some View { Text(name + String(format: " %.1f dB", db)).foregroundStyle(db > 0.5 ? .orange : .secondary).frame(maxWidth: .infinity, alignment: .leading) }
 }
 
 private struct Reduction: View {

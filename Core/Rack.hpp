@@ -5,9 +5,10 @@
 #include "Parameters.hpp"
 #include "Reverb.hpp"
 #include "Saturation.hpp"
+#include "Vocal.hpp"
 namespace vm {
 struct Telemetry {
-    std::atomic<float> inPeak[2]{}, outPeak[2]{}, vu{-60}, correlation{0}, matchDb{0}, gr[kModuleCount]{}, bandGr[4]{};
+    std::atomic<float> inPeak[2]{}, outPeak[2]{}, vu{-60}, correlation{0}, matchDb{0}, gr[kModuleCount]{}, bandGr[4]{}, vocalGr[4]{};
     std::atomic<int> phaseWarning{0}; std::atomic<uint32_t> recoveries{0};
 };
 class Rack {
@@ -19,7 +20,7 @@ public:
     // ---- any thread
     bool setParameter(int a, double v) { if (a < 0 || a >= kAddresses || slot[a] < 0) return false; const ParamDef& d = paramTable()[slot[a]]; if (!std::isfinite(v)) v = d.def; v = clampd(v, d.min, d.max); if (d.labels) v = std::round(v); val[a].store(v, std::memory_order_relaxed); return true; }
     double getParameter(int a) const { return a >= 0 && a < kAddresses ? val[a].load(std::memory_order_relaxed) : 0; }
-    /// Order of the ten movable modules. Rejected unless it is a permutation.
+    /// Order of the eleven movable modules. Rejected unless it is a permutation.
     bool setOrder(const int* o) { int seen = 0; for (int i = 0; i < kMovable; i++) { if (!isMovable(o[i]) || (seen >> o[i] & 1)) return false; seen |= 1 << o[i]; } orderReq.store(pack(o), std::memory_order_relaxed); return true; }
     void getOrder(int* o) const { const uint64_t p = orderReq.load(std::memory_order_relaxed); for (int i = 0; i < kMovable; i++) o[i] = (int)((p >> (4 * i)) & 15); }
     void setHostBypass(bool b) { hostBypass.store(b, std::memory_order_relaxed); }
@@ -48,6 +49,7 @@ public:
         for (int c = 0; c < 2; c++) { telemetry.inPeak[c].store(pi[c], std::memory_order_relaxed); telemetry.outPeak[c].store(po[c], std::memory_order_relaxed); }
         for (int i = 0; i < kModuleCount; i++) if (mods[i]) telemetry.gr[i].store(wrap[i].mix > 0 ? (float)mods[i]->gainReductionDb() : 0.f, std::memory_order_relaxed);
         for (int b = 0; b < 4; b++) telemetry.bandGr[b].store(wrap[mMultiband].mix > 0 ? (float)mb.bandReductionDb(b) : 0.f, std::memory_order_relaxed);
+        { const bool on = wrap[mVocal].mix > 0; const VocalMeters& v = voc.meters; const double m[4] = {v.deEss, v.plosive, v.comp, v.breath}; for (int k = 0; k < 4; k++) telemetry.vocalGr[k].store(on ? (float)m[k] : 0.f, std::memory_order_relaxed); }
         telemetry.vu.store((float)(0.5 * linToDb(vu) + 3.0103), std::memory_order_relaxed); const double c = corr.value(); telemetry.correlation.store((float)c, std::memory_order_relaxed);
         negTime = c < -0.1 ? std::min(negTime + frames / sr, 5.0) : std::max(0.0, negTime - 2 * frames / sr); telemetry.phaseWarning.store(negTime > 1 ? 1 : 0, std::memory_order_relaxed);
         telemetry.matchDb.store((float)match, std::memory_order_relaxed);
@@ -112,8 +114,8 @@ private:
     }
     double sr = 48000, dcA = 0, dx[2] = {}, dy[2] = {}, master = 1, cm = 0, hb = 0, match = 0, vu = 0, look = 3, negTime = 0; int quality = 1, settle = 0, order[kMovable], slot[kAddresses]; bool ready = false;
     std::atomic<double> val[kAddresses]; std::atomic<uint64_t> orderReq{0}; std::atomic<bool> hostBypass{false};
-    Equaliser eq; Compressor comp; VariMu vmu; Multiband mb; Heat heat; Transient trans; Smash smash; Clipper clip; StereoField st; Limiter lim; Reverb rev;
-    Module* mods[kModuleCount] = {nullptr, &eq, &comp, &vmu, &mb, &heat, &trans, &smash, &clip, &st, &lim, nullptr, &rev};
+    Equaliser eq; Compressor comp; VariMu vmu; Multiband mb; Heat heat; Transient trans; Smash smash; Clipper clip; StereoField st; Limiter lim; Reverb rev; Vocal voc;
+    Module* mods[kModuleCount] = {nullptr, &eq, &comp, &vmu, &mb, &heat, &trans, &smash, &clip, &st, &lim, nullptr, &rev, &voc};
     Wrap wrap[kModuleCount]; FixedDelay dry[2]; LoudnessMeter mIn, mOut; Correlation corr; Smooth inG, outG, mono, bl, br, cmpG;
 };
 } // namespace vm

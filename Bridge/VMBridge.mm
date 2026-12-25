@@ -1,4 +1,5 @@
 #import "VMBridge.h"
+#include "Presets.hpp"
 #include "Rack.hpp"
 #include <cstdlib>
 #include <memory>
@@ -10,6 +11,16 @@
         _identifier = [NSString stringWithUTF8String:d.id.c_str()]; _name = [NSString stringWithUTF8String:d.name.c_str()]; _unit = [NSString stringWithUTF8String:d.unit.c_str()];
         _minimum = (float)d.min; _maximum = (float)d.max; _defaultValue = (float)d.def; _logarithmic = d.log;
         _labels = d.labels ? [[NSString stringWithUTF8String:d.labels] componentsSeparatedByString:@"|"] : @[];
+    }
+    return self;
+}
+@end
+
+@implementation VMFactoryPreset
+- (instancetype)initWithPreset:(const vm::FactoryPreset &)p {
+    if ((self = [super init])) {
+        _category = [NSString stringWithUTF8String:p.category]; _name = [NSString stringWithUTF8String:p.name]; _summary = [NSString stringWithUTF8String:p.description];
+        NSMutableDictionary *d = [NSMutableDictionary dictionary]; vm::applyPreset(p, [&](int a, double v) { d[@(a)] = @(v); }); _values = [d copy];
     }
     return self;
 }
@@ -44,6 +55,15 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
     dispatch_once(&once, ^{
         NSMutableArray *a = [NSMutableArray array];
         for (const auto &d : vm::paramTable()) [a addObject:[[VMParameterInfo alloc] initWithDef:d]];
+        list = [a copy];
+    });
+    return list;
+}
++ (NSArray<VMFactoryPreset *> *)factoryPresets {
+    static NSArray<VMFactoryPreset *> *list; static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableArray *a = [NSMutableArray array];
+        for (const auto &p : vm::factoryPresets()) [a addObject:[[VMFactoryPreset alloc] initWithPreset:p]];
         list = [a copy];
     });
     return list;
@@ -128,6 +148,7 @@ inline void applyEvent(RenderState *st, const AURenderEvent *ev) {
     for (int i = 0; i < 4; i++) m.bandReduction[i] = t.bandGr[i].load(r);
     vm::LoudnessMeter &l = _state->rack.outputLoudness();
     m.momentary = l.momentary.load(r); m.shortTerm = l.shortTerm.load(r); m.integrated = l.integrated.load(r); m.range = l.range.load(r); m.truePeak = l.truePeakDb.load(r); m.samplePeak = l.samplePeakDb.load(r); m.crest = l.crestDb.load(r);
+    for (int i = 0; i < 4; i++) m.vocalReduction[i] = t.vocalGr[i].load(r);
     m.phaseWarning = t.phaseWarning.load(r); m.recoveries = (int)t.recoveries.load(r);
     return m;
 }

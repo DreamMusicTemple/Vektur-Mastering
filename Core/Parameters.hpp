@@ -6,10 +6,10 @@
 #include <cstring>
 #include <string>
 namespace vm {
-enum ModuleId { mInput = 0, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mLimiter, mGlobal, mReverb, kModuleCount };
-constexpr int kMovable = 10;                                    // everything except input (first) and limiter (last)
-constexpr int kDefaultOrder[kMovable] = {mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mReverb};
-inline bool isMovable(int m) { return (m >= mEq && m <= mStereo) || m == mReverb; }
+enum ModuleId { mInput = 0, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mLimiter, mGlobal, mReverb, mVocal, kModuleCount };
+constexpr int kMovable = 11;                                    // everything except input (first) and limiter (last)
+constexpr int kDefaultOrder[kMovable] = {mVocal, mEq, mComp, mVariMu, mMultiband, mHeat, mTransient, mSmash, mClip, mStereo, mReverb};
+inline bool isMovable(int m) { return (m >= mEq && m <= mStereo) || m == mReverb || m == mVocal; }
 inline bool isProcessor(int m) { return isMovable(m) || m == mLimiter; }
 struct ParamDef { int address; std::string id, name, unit; double min, max, def; const char* labels; bool log; };
 
@@ -57,7 +57,7 @@ inline const std::vector<ParamDef>& paramTable() {
         add("output", "Output", "dB", -24, 24, 0); add("quality", "Quality", "", 0, 2, 1, "Eco|Studio|Ultra"); add("compare", "Compare (matched)", "", 0, 1, 0, onoff);
         for (int k = mEq; k <= mLimiter; k++) { static const char* n[] = {"", "EQ", "Compressor", "Vari-Mu", "Multiband", "Heat", "Transient", "Smash", "Clip", "Stereo", "Limiter"}; add(std::string("on") + std::to_string(k), std::string(n[k]) + " On", "", 0, 1, (k == mEq || k == mStereo || k == mLimiter) ? 1 : 0, onoff); }
         i++;                                                    // 1113 would belong to the global row
-        add("on12", "Reverb On", "", 0, 1, 0, onoff);
+        add("on12", "Reverb On", "", 0, 1, 0, onoff); add("on13", "Vocal On", "", 0, 1, 0, onoff);
         mod(mReverb, "reverb");
         static const std::string names = [] { std::string s; for (const auto& a : kRvAlgos) { if (!s.empty()) s += '|'; s += a.name; } return s; }();
         const RvDefaults& d = kRvAlgos[5].d;                    // Hall
@@ -66,6 +66,14 @@ inline const std::vector<ParamDef>& paramTable() {
         add("damping", "Reverb Damping", "", 0, 1, d.damping); add("dampfreq", "Reverb Damping Frequency", "Hz", 500, 16000, 5000, nullptr, true); add("early", "Reverb Early Reflections", "", 0, 1, d.early); add("late", "Reverb Late Reflections", "", 0, 1, d.late); add("balance", "Reverb Early/Late Balance", "", -1, 1, 0);
         add("moddepth", "Reverb Modulation Depth", "", 0, 1, d.modDepth); add("modrate", "Reverb Modulation Rate", "Hz", 0.02, 5, d.modRate, nullptr, true); add("width", "Reverb Stereo Width", "", 0, 2, d.width); add("low", "Reverb Low Decay", "x", 0.25, 1.9, d.low, nullptr, true); add("high", "Reverb High Decay", "x", 0.1, 1.5, d.high, nullptr, true);
         add("feedback", "Reverb Feedback", "", 0, 1, 0); add("freeze", "Reverb Freeze", "", 0, 1, 0, onoff); add("pitch", "Reverb Pitch Shift", "st", -24, 24, 12); add("shimmer", "Reverb Shimmer Amount", "", 0, 1, 0); add("shift", "Reverb Frequency Shift", "Hz", -500, 500, 40); add("lowcut", "Reverb Low Cut", "Hz", 20, 800, 40, nullptr, true);
+        mod(mVocal, "vocal");
+        add("input", "Vocal Input", "dB", -24, 24, 0); add("hpf", "Vocal High-pass", "Hz", 20, 400, 80, nullptr, true); add("hpfslope", "Vocal High-pass Slope", "", 1, 4, 2, "12 dB|24 dB|36 dB|48 dB"); add("plosive", "De-Plosive", "", 0, 1, 0.5);
+        add("essmode", "De-Esser Mode", "", 0, 1, 0, "Split Band|Broadband"); add("essfreq", "De-Esser Frequency", "Hz", 2500, 12000, 5500, nullptr, true); add("essdetect", "De-Esser Detector", "", 0, 1, 1, "Band|High"); add("essthresh", "De-Esser Threshold", "dB", -70, 0, -54); add("esssens", "De-Esser Sensitivity", "", 0, 1, 0.5); add("essrange", "De-Esser Reduction", "dB", 0, 24, 7); add("essattack", "De-Esser Attack", "ms", 0.1, 20, 0.6, nullptr, true); add("essrelease", "De-Esser Release", "ms", 10, 400, 45, nullptr, true); add("esslisten", "De-Esser Listen", "", 0, 1, 0, onoff);
+        static const double vf[3] = {250, 1000, 3000}; for (int b = 0; b < 3; b++) { const std::string n = std::to_string(b + 1), N = "Vocal EQ " + n + " "; add("freq" + n, N + "Frequency", "Hz", 40, 16000, vf[b], nullptr, true); add("gain" + n, N + "Gain", "dB", -15, 15, 0); add("q" + n, N + "Q", "", 0.3, 12, 1, nullptr, true); add("dyn" + n, N + "Dynamic Range", "dB", -15, 15, 0); add("thr" + n, N + "Dynamic Threshold", "dB", -60, 0, -30); }
+        add("warmth", "Vocal Warmth", "", 0, 1, 0.15); add("cleanup", "Low-Mid Cleanup", "", 0, 1, 0.3); add("presence", "Vocal Presence", "dB", 0, 12, 1.5); add("air", "Vocal Air", "dB", 0, 12, 2); add("clarity", "Vocal Clarity", "", 0, 1, 0.3); add("breath", "Vocal Breath", "", -1, 1, 0);
+        add("cthresh", "Vocal Comp Threshold", "dB", -50, 0, -20); add("cratio", "Vocal Comp Ratio", ":1", 1, 20, 3, nullptr, true); add("cattack", "Vocal Comp Attack", "ms", 0.1, 100, 6, nullptr, true); add("crelease", "Vocal Comp Release", "ms", 10, 1000, 90, nullptr, true); add("cmakeup", "Vocal Comp Makeup", "dB", 0, 24, 3); add("cmix", "Vocal Comp Mix", "", 0, 1, 1);
+        add("sat", "Vocal Saturation", "", 0, 1, 0.1); add("exciter", "Vocal Exciter", "", 0, 1, 0.1); add("excfreq", "Vocal Exciter Frequency", "Hz", 1500, 8000, 3000, nullptr, true); add("sparkle", "Vocal Sparkle", "", 0, 1, 0.1);
+        add("double", "Vocal Doubler", "", 0, 1, 0); add("dblvoices", "Doubler Voices", "", 0, 1, 0, "2|4"); add("dbldetune", "Doubler Detune", "ct", 0, 40, 9); add("dbltime", "Doubler Time", "ms", 10, 45, 20); add("dblspread", "Doubler Spread", "", 0, 1, 0.9); add("stereo", "Vocal Stereo", "", 0, 1, 0); add("output", "Vocal Output", "dB", -24, 24, 0); add("focus", "Vocal EQ Focus", "", -1, 1, 0);
         return t; }();
     return table;
 }

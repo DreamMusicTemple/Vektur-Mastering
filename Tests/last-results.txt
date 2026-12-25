@@ -57,25 +57,25 @@
  ok  60 Hz, 6 dB of limiting                      THD 0.15 %
 == Rack
  ok  all bypassed = bit-exact, delayed input      latency 106 frames (2.2 ms), 0 samples differ
- ok  all bypassed = bit-exact, delayed input      latency 462 frames (9.6 ms), 0 samples differ
- ok  all bypassed = bit-exact, delayed input      latency 494 frames (10.3 ms), 0 samples differ
+ ok  all bypassed = bit-exact, delayed input      latency 509 frames (10.6 ms), 0 samples differ
+ ok  all bypassed = bit-exact, delayed input      latency 549 frames (11.4 ms), 0 samples differ
  ok  host bypass = bit-exact, modules running     0 samples differ
  ok  same sound at any 32-multiple buffer         512 vs 32: 0.0e+00
  ok  odd buffer size (77)                         peak 0.378
- ok  random automation + reordering               finite, peak 0.72, recoveries 0
+ ok  random automation + reordering               finite, peak 1.90, recoveries 0
  ok  no memory allocation while rendering         0 allocations
  ok  NaN / Inf input                              output stays finite and recovers
  ok  module on/off is click-free                  largest step 1.1x the steady sine
  ok  matched A/B                                  processed -8.9, original -8.9 LUFS
  ok  invalid order / address rejected             
- ok  parameter addresses unique                   194 parameters
+ ok  parameter addresses unique                   247 parameters
 == CPU on this machine (one core, 128-frame buffers, every module on)
-     48000 Hz Eco       3.8 % of real time (worst buffer 52 %)
-     48000 Hz Studio    5.7 % of real time (worst buffer 23 %)
-     48000 Hz Ultra     7.2 % of real time (worst buffer 48 %)
-     96000 Hz Eco       7.6 % of real time (worst buffer 26 %)
-     96000 Hz Studio   11.3 % of real time (worst buffer 74 %)
-     96000 Hz Ultra    13.8 % of real time (worst buffer 29 %)
+     48000 Hz Eco       3.7 % of real time (worst buffer 10 %)
+     48000 Hz Studio    5.8 % of real time (worst buffer 11 %)
+     48000 Hz Ultra     7.0 % of real time (worst buffer 9 %)
+     96000 Hz Eco       7.5 % of real time (worst buffer 12 %)
+     96000 Hz Studio   11.2 % of real time (worst buffer 26 %)
+     96000 Hz Ultra    13.9 % of real time (worst buffer 56 %)
 
 65 checks, 0 failed
 == Decay time follows the control (1 kHz octave, damping off)
@@ -104,9 +104,40 @@
 == Switching and automation
  ok  switching algorithm, size, decay, pre-delay loudest click residue -39 dBFS
  ok  no memory allocation                     0
-     slowest 32-frame slice 0.64 ms
+     slowest 32-frame slice 1.14 ms
  ok  shared memory never overflows, 44.1-192 kHz  2.5 MB 2.7 MB 5.3 MB 10.7 MB
 == In the rack
  ok  tail continues after the input stops     peak 0.059, reported tail 3.3 s
 
 23 checks, 0 failed
+== Accuracy
+ ok  everything off returns the input           quality 0, difference -200 dB
+ ok  everything off returns the input           quality 1, difference -200 dB
+ ok  everything off returns the input           quality 2, difference -200 dB
+ ok  tone controls hit their marks               -3.0 6.0 5.9 3.9 -5.0 dB (want -3 6 6 4 -5)
+== De-esser
+ ok  split band                                 input +0 dB: 's' -9.7 dB, vowel -0.00 dB
+ ok  split band                                 input -20 dB: 's' -9.7 dB, vowel -0.00 dB
+ ok  broadband                                  input +0 dB: 's' -10.0 dB, vowel -0.06 dB
+ ok  broadband                                  input -20 dB: 's' -10.0 dB, vowel -0.06 dB
+== De-plosive
+ ok  pop reduced, voice untouched               pop -9.8 dB, voice -0.00 dB
+ ok  deep voice (90 Hz) not mistaken for a pop  0.0 dB
+ ok  Breath raises or lowers breaths only       +12.0 / -20.0 dB
+FAIL Clarity lifts dull voices only             dull +2.5 dB, already bright +0.0 dB
+ ok  preset values exist and are in range       9 presets
+== Harmonics and space
+ ok  exciter harmonics, folded tones            quality 0: 2nd harmonic -15 dB, worst fold below 20 kHz -56 dB
+ ok  exciter harmonics, folded tones            quality 1: 2nd harmonic -15 dB, worst fold below 20 kHz -79 dB
+ ok  exciter harmonics, folded tones            quality 2: 2nd harmonic -15 dB, worst fold below 20 kHz -78 dB
+ ok  stereo enhancer vanishes in mono           mono error -200 dB, side -6 dB
+ ok  doubler pitch wander                       -22 to +23 cents at Detune 20
+ ok  every control at maximum, through the limiter peak 0.88, one second after stopping 0.0000
+     CPU quality 0: 1.8 %
+     CPU quality 1: 3.0 %
+     CPU quality 2: 5.0 %
+== Real speech
+ ok  de-esser finds sibilants, spares vowels    53 sibilant frames: 100% caught, mean 9.9 dB; 202 vowel frames: median 0.11, mean 1.20 dB
+ ok  preset levels stay close to the input       -0.6 +0.2 -1.0 +0.7 -0.1 +0.5 -0.4 -1.6 -0.4 dB
+
+21 checks, 1 failed
