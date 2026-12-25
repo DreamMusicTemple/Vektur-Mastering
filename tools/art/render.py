@@ -10,7 +10,7 @@ def save(name, img, ext='png', scale='3x'):
     json.dump({"images": [{"filename": f, "idiom": "universal", "scale": scale}], "info": {"author": "xcode", "version": 1}}, open(f'{d}/Contents.json', 'w'))
 def wrapblur(n, sx, sy):
     H, W = n.shape; fy = np.fft.fftfreq(H)[:, None]; fx = np.fft.rfftfreq(W)[None]; g = np.exp(-2 * np.pi**2 * ((fx * sx)**2 + (fy * sy)**2)); r = np.fft.irfft2(np.fft.rfft2(n) * g, s=n.shape); return r / r.std()
-def metal(name, rgb, brush=0.05, cloud=0.05, scratch=26, vertical=False, speck=0.0):
+def metal(name, rgb, brush=0.05, cloud=0.05, scratch=26, vertical=False, speck=0.0, sheen=0.0):
     H, W = 768, 1536; b = wrapblur(R.standard_normal((H, W)), 0.6 if vertical else 130, 130 if vertical else 0.5); fine = wrapblur(R.standard_normal((H, W)), 0.5 if vertical else 24, 24 if vertical else 0.4); c = wrapblur(R.standard_normal((H, W)), 190, 120)
     v = 1 + brush * b + 0.5 * brush * fine + cloud * c
     s = np.zeros((H, W), np.float32)
@@ -19,6 +19,9 @@ def metal(name, rgb, brush=0.05, cloud=0.05, scratch=26, vertical=False, speck=0
     v = v + s - 0.6 * np.roll(s, 1, 0); 
     if speck: v = v - speck * (wrapblur(R.standard_normal((H, W)), 1.2, 1.2) > 2.6)
     col = np.array(rgb)[None, None] * v[..., None] + 0.03 * np.maximum(b, 0)[..., None] * 0.6
+    if sheen:   # bead-blasted, then lightly brushed: fine even grain and soft reflections, no long streaks that would read as timber
+        x = np.arange(W) / W * 2 * np.pi; band = np.sin(x + .6) * np.cos(2 * x + 1.1); grain = .55 * wrapblur(R.standard_normal((H, W)), .55, .55) + .45 * wrapblur(R.standard_normal((H, W)), 5, .45)
+        col = np.array(rgb)[None, None] * (1 + brush * grain + s - .6 * np.roll(s, 1, 0))[..., None] + (sheen * band[None] * np.ones((H, 1)))[..., None] * np.array([1.0, .92, .70])
     save(name, np.clip(col, 0, 1), 'jpg', '2x'); return np.clip(col, 0, 1)
 def grid(S): y, x = np.mgrid[0:S, 0:S].astype(np.float32); c = (S - 1) / 2; return (x - c) / (S / 2), (y - c) / (S / 2)
 def sm(e0, e1, x): t = np.clip((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t)
@@ -47,7 +50,7 @@ def cap(name, w, h, rgb, line, vertical=True):
     im = np.zeros((*x.shape, 4), np.float32); m = (sd < 0).astype(np.float32); im = over(im, np.zeros(3), cv2.GaussianBlur(np.roll(m, 5 * Q, 0), (0, 0), 4 * Q) * .8); a = v if vertical else u
     prof = np.where(a < -.62, 1.15 + .5 * (-a - .62), np.where(a < -.1, .95 - .35 * (a + .62), np.where(a < .1, .80, np.where(a < .62, .72 - .1 * a, .42)))); rib = .06 * np.cos(a * 34) * (np.abs(a) < .6) * (np.abs(a) > .13); c = np.array(rgb)[None, None] * (prof + rib + .02 * R.standard_normal(x.shape) + (0 if vertical else -.18 * v))[..., None]; im = over(im, c, sm(Q * .5, -Q * .5, sd)); im = over(im, np.array(line), (np.abs(a) < .055) * (np.abs(u if vertical else v) < .9) * .95); im = over(im, np.ones(3), np.exp(-((sd + 1.6 * Q) / (0.8 * Q))**2) * np.clip(-v - .4, 0, 1) * .6)
     im = np.clip(im, 0, 1); pm = im.copy(); pm[..., :3] *= pm[..., 3:]; pm = cv2.resize(pm, (w + 24, h + 24), interpolation=cv2.INTER_AREA); pm[..., :3] /= np.maximum(pm[..., 3:], 1e-4); save(name, pm); return pm
-M = {'MetalBlue': metal('MetalBlue', (.115, .275, .430)), 'MetalGreen': metal('MetalGreen', (.135, .285, .180), .045), 'MetalTeal': metal('MetalTeal', (.060, .270, .290), .045, vertical=True), 'MetalPurple': metal('MetalPurple', (.270, .185, .420), .04), 'MetalBronze': metal('MetalBronze', (.520, .375, .130), .07, scratch=40), 'MetalSlate': metal('MetalSlate', (.150, .245, .240), .035), 'MetalGraphite': metal('MetalGraphite', (.125, .130, .140), .06, vertical=False)}
+M = {'MetalBlue': metal('MetalBlue', (.115, .275, .430)), 'MetalGreen': metal('MetalGreen', (.135, .285, .180), .045), 'MetalTeal': metal('MetalTeal', (.060, .270, .290), .045, vertical=True), 'MetalPurple': metal('MetalPurple', (.270, .185, .420), .04), 'MetalBronze': metal('MetalBronze', (.500, .375, .125), .055, scratch=14, sheen=.045), 'MetalSlate': metal('MetalSlate', (.150, .245, .240), .035), 'MetalGraphite': metal('MetalGraphite', (.125, .130, .140), .05, cloud=.03)}
 K = {'KnobStudio': knob('KnobStudio'), 'KnobSilver': knob('KnobSilver', skirt=(.09, .10, .10), cap=(.52, .54, .54), flutes=0, capr=.63, spun=.34, rim=(.8, .82, .82)), 'KnobTeal': knob('KnobTeal', skirt=(.07, .13, .14), cap=(.10, .23, .25), flutes=12, depth=1.5, capr=.52, spun=.15, rim=(.35, .85, .85), tint=(.6, 1, 1)), 'KnobViolet': knob('KnobViolet', skirt=(.12, .10, .17), cap=(.19, .15, .28), flutes=60, depth=.35, capr=.66, spun=.20, rim=(.72, .6, .95), tint=(.85, .75, 1)), 'KnobBrass': knob('KnobBrass', skirt=(.10, .085, .07), cap=(.40, .29, .12), flutes=24, depth=1, capr=.55, spun=.33, rim=(.95, .78, .42), tint=(1, .85, .5))}
 SC = [screw(f'Screw{i}', a) for i, a in enumerate((.3, 1.05, .72))]; CV = cap('FaderCap', 84, 57, (.74, .74, .72), (.08, .08, .08)); CB = cap('FaderCapBlack', 84, 57, (.22, .23, .25), (.9, .9, .9)); CH = cap('SlideCap', 45, 54, (.70, .71, .70), (.08, .08, .08), False)
 if __name__ == '__main__':

@@ -92,29 +92,29 @@ template <class T> inline T dot(const T* a, const T* b, int n) {
 
 inline double besselI0(double x) { double s = 1, t = 1; for (int k = 1; k < 40; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; }
 
-/// Two-times halfband resampler, linear phase, 4K-1 taps (Kaiser). Up then down delays by exactly 2K-1 base samples.
+/// Two-times halfband resampler, linear phase, 4K-1 taps (Kaiser). Single precision: its rounding noise is about -140 dB, far below the stop band, at half the cost. Up then down delays by exactly 2K-1 base samples.
 template <int K> struct Halfband {
     static constexpr int M = 2 * K;
-    static const std::array<double, M>& taps() {
-        static const std::array<double, M> h = [] {
+    static const std::array<float, M>& taps() {
+        static const std::array<float, M> h = [] {
             std::array<double, M> t{}; const double beta = 8.0, c = 2 * K - 1; double sum = 0;
             for (int k = 0; k < M; k++) { const double x = 2 * k - c, r = x / (c + 1);
                 t[k] = std::sin(kPi * x / 2) / (kPi * x) * besselI0(beta * std::sqrt(1 - r * r)) / besselI0(beta); sum += t[k]; }
-            for (auto& v : t) v *= 0.5 / sum;
-            return t; }();
+            std::array<float, M> f{}; for (int k = 0; k < M; k++) f[k] = (float)(t[k] * 0.5 / sum);
+            return f; }();
         return h;
     }
-    const double* h = taps().data();
-    double u[2 * M] = {}, e[2 * M] = {}, o[K] = {}; int pu = 0, pe = 0, po = 0;
-    void reset() { std::fill(u, u + 2 * M, 0.0); std::fill(e, e + 2 * M, 0.0); std::fill(o, o + K, 0.0); }
-    static double fir(const double* h, const double* z) { return dot(h, z, M); }
+    const float* h = taps().data();
+    float u[2 * M] = {}, e[2 * M] = {}, o[K] = {}; int pu = 0, pe = 0, po = 0;
+    void reset() { std::fill(u, u + 2 * M, 0.f); std::fill(e, e + 2 * M, 0.f); std::fill(o, o + K, 0.f); }
+    static double fir(const float* h, const float* z) { return dot(h, z, M); }
     void up(double x, double& y0, double& y1) {
-        pu = pu ? pu - 1 : M - 1; u[pu] = u[pu + M] = x;
+        pu = pu ? pu - 1 : M - 1; u[pu] = u[pu + M] = (float)x;
         y0 = 2 * fir(h, u + pu); y1 = u[pu + K - 1];
     }
     double down(double x0, double x1) {
-        pe = pe ? pe - 1 : M - 1; e[pe] = e[pe + M] = x0;
-        const double od = o[po]; o[po] = x1; po = po + 1 == K ? 0 : po + 1;
+        pe = pe ? pe - 1 : M - 1; e[pe] = e[pe + M] = (float)x0;
+        const double od = o[po]; o[po] = (float)x1; po = po + 1 == K ? 0 : po + 1;
         return fir(h, e + pe) + 0.5 * od;
     }
 };

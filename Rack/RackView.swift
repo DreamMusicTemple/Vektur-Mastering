@@ -60,7 +60,7 @@ struct HeaderUnit: View {
                 .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.66)], startPoint: .top, endPoint: .bottom)).fixedSize()
         }.accessibilityElement(children: .ignore).accessibilityLabel("Vektur Mastering")
     }
-    private func nav(_ h: CGFloat) -> some View { ForEach(pages, id: \.0) { p, t in Key(text: t, lit: model.page == p || (p == .master && model.page == .mastering), color: .ledGreen, width: 60, height: h, size: 15) { model.page = p }.frame(maxWidth: .infinity).accessibilityIdentifier("nav-\(p.rawValue)") } }
+    private func nav(_ h: CGFloat) -> some View { ForEach(pages, id: \.0) { p, t in Key(text: t, lit: model.page == p || (p == .master && model.page == .mastering), color: .ledGreen, width: 60, height: h, size: 15, fill: true) { model.page = p }.accessibilityIdentifier("nav-\(p.rawValue)") } }
     private var infoKey: some View { Button(action: info) { Image(systemName: "info.circle").font(.system(size: 25 * u)).foregroundStyle(Color(white: 0.9)).frame(width: 52 * u, height: 52 * u) }.buttonStyle(KeycapStyle(lit: nil)).accessibilityLabel("Settings and About") }
     struct Mark: View {
         var body: some View {

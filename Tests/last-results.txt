@@ -70,12 +70,12 @@
  ok  invalid order / address rejected             
  ok  parameter addresses unique                   309 parameters
 == CPU on this machine (one core, 128-frame buffers, every module on)
-     48000 Hz Eco       3.8 % of real time (worst buffer 10 %)
-     48000 Hz Studio    6.4 % of real time (worst buffer 35 %)
-     48000 Hz Ultra     7.2 % of real time (worst buffer 13 %)
-     96000 Hz Eco       7.7 % of real time (worst buffer 18 %)
-     96000 Hz Studio   11.6 % of real time (worst buffer 87 %)
-     96000 Hz Ultra    14.5 % of real time (worst buffer 44 %)
+     48000 Hz Eco       4.5 % of real time (worst buffer 17 %)
+     48000 Hz Studio    6.1 % of real time (worst buffer 13 %)
+     48000 Hz Ultra     9.9 % of real time (worst buffer 15 %)
+     96000 Hz Eco       9.0 % of real time (worst buffer 36 %)
+     96000 Hz Studio   13.5 % of real time (worst buffer 32 %)
+     96000 Hz Ultra    16.0 % of real time (worst buffer 61 %)
 
 65 checks, 0 failed
 == Decay time follows the control (1 kHz octave, damping off)
@@ -104,7 +104,7 @@
 == Switching and automation
  ok  switching algorithm, size, decay, pre-delay loudest click residue -39 dBFS
  ok  no memory allocation                     0
-     slowest 32-frame slice 0.51 ms
+     slowest 32-frame slice 0.64 ms
  ok  shared memory never overflows, 44.1-192 kHz  2.5 MB 2.7 MB 5.3 MB 10.7 MB
 == In the rack
  ok  tail continues after the input stops     peak 0.059, reported tail 3.3 s
@@ -125,7 +125,7 @@
  ok  deep voice (90 Hz) not mistaken for a pop  0.0 dB
  ok  Breath raises or lowers breaths only       +12.0 / -20.0 dB
  ok  Clarity lifts dull voices only             dull +9.0 dB, already bright +0.0 dB
- ok  preset values exist and are in range       15 presets
+ ok  preset values exist and are in range       45 presets
 == Harmonics and space
  ok  exciter harmonics, folded tones            quality 0: 2nd harmonic -15 dB, worst fold below 20 kHz -56 dB
  ok  exciter harmonics, folded tones            quality 1: 2nd harmonic -15 dB, worst fold below 20 kHz -79 dB
@@ -133,14 +133,15 @@
  ok  stereo enhancer vanishes in mono           mono error -200 dB, side -6 dB
  ok  doubler pitch wander                       -22 to +23 cents at Detune 20
  ok  every control at maximum, through the limiter peak 0.88, one second after stopping 0.0000
-     CPU quality 0: 1.9 %
-     CPU quality 1: 3.1 %
-     CPU quality 2: 4.1 %
+     CPU quality 0: 1.6 %
+     CPU quality 1: 3.0 %
+     CPU quality 2: 4.0 %
 == Real speech
  ok  de-esser finds sibilants, spares vowels    53 sibilant frames: 100% caught, mean 9.9 dB; 202 vowel frames: median 0.11, mean 1.20 dB
  ok  preset levels stay close to the input       -0.6 +0.2 -1.0 +0.7 -0.1 +0.5 -0.4 -1.6 -0.4 +0.4 +0.3 -2.3 -5.3 +0.3 +0.4 dB
+ ok  every factory preset on programme material 45 presets, level change -7.5 to +5.8 dB, all under the ceiling
 
-21 checks, 0 failed
+22 checks, 0 failed
 == Pitch tracker
  ok  70 to 988 Hz                                0.0 0.0 0.1 0.0 -0.0 0.1 -0.0 0.0 0.0 -0.0 0.0 0.1 cents off
  ok  soprano, second harmonic dominant           0.1 0.1 -0.1 0.0 0.1 cents off
@@ -165,8 +166,8 @@
  ok  all 12 modes: level and peaks sensible     
  ok  extremes with noise and sweeps             peak 1.7
  ok  buffer size does not change the level      
-     CPU, 8 singers: 1.6 %
-     CPU, 16 singers: 1.9 %
+     CPU, 8 singers: 1.0 %
+     CPU, 16 singers: 1.6 %
 == In the rack
  ok  reverb send works wherever the reverb sits tail -57 dB, send off -90, reverb moved first -51
 == Real singing

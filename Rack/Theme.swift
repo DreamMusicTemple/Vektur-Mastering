@@ -37,30 +37,37 @@ struct Legend: View {
 struct Flow: Layout {
     struct Grow: LayoutValueKey { static let defaultValue: CGFloat = 1 }
     var spacing: CGFloat = 8
-    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+    private struct Row { var items: [Int] = []; var widths: [CGFloat] = []; var height: CGFloat = 0 }
+    /// Breaks into rows on natural widths, shares what is left over, then measures heights at the widths really used.
     private func rows(_ width: CGFloat, _ s: Subviews) -> [Row] {
-        var out: [Row] = [], row = Row()
+        var out: [Row] = [], row = Row(), used: CGFloat = 0
         for i in s.indices {
-            let z = s[i].sizeThatFits(.unspecified), w = min(z.width, width)
-            if !row.items.isEmpty, row.width + spacing + w > width + 0.5 { out.append(row); row = Row() }
-            row.width += (row.items.isEmpty ? 0 : spacing) + w; row.items.append(i); row.height = max(row.height, z.height)
+            let w = min(s[i].sizeThatFits(.unspecified).width, width)
+            if !row.items.isEmpty, used + spacing + w > width + 0.5 { out.append(row); row = Row(); used = 0 }
+            used += (row.items.isEmpty ? 0 : spacing) + w; row.items.append(i); row.widths.append(w)
         }
         if !row.items.isEmpty { out.append(row) }
+        for r in out.indices {
+            let extra = max(0, width - out[r].widths.reduce(0, +) - spacing * CGFloat(out[r].items.count - 1)), total = out[r].items.reduce(0) { $0 + s[$1][Grow.self] }
+            for k in out[r].items.indices {
+                if total > 0 { out[r].widths[k] += extra * s[out[r].items[k]][Grow.self] / total }
+                out[r].height = max(out[r].height, s[out[r].items[k]].sizeThatFits(ProposedViewSize(width: out[r].widths[k], height: nil)).height)
+            }
+        }
         return out
     }
+    private func natural(_ s: Subviews) -> CGFloat { s.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * CGFloat(max(0, s.count - 1)) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? 1000, r = rows(w, subviews)
+        let w = proposal.width.map { $0.isFinite ? $0 : natural(subviews) } ?? natural(subviews), r = rows(w, subviews)
         return CGSize(width: w, height: r.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, r.count - 1)))
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = b.minY
         for row in rows(b.width, subviews) {
-            let extra = max(0, b.width - row.width), total = row.items.reduce(0) { $0 + subviews[$1][Grow.self] }
             var x = b.minX
-            for i in row.items {
-                let w = min(subviews[i].sizeThatFits(.unspecified).width, b.width) + (total > 0 ? extra * subviews[i][Grow.self] / total : 0)
-                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w, height: row.height))
-                x += w + spacing
+            for (k, i) in row.items.enumerated() {
+                subviews[i].place(at: CGPoint(x: x + row.widths[k] / 2, y: y + row.height / 2), anchor: .center, proposal: ProposedViewSize(width: row.widths[k], height: row.height))
+                x += row.widths[k] + spacing
             }
             y += row.height + spacing
         }
@@ -143,7 +150,7 @@ struct RackUnit<Content: View>: View {
                 if let meter, let meters { StereoLeds(meters: meters, module: meter).frame(width: 46 * u).frame(maxHeight: .infinity) }
             }
         }
-        .padding(EdgeInsets(top: 9 * u, leading: 12 * u, bottom: 12 * u, trailing: 12 * u))
+        .padding(EdgeInsets(top: 9 * u, leading: 13 * u, bottom: 23 * u, trailing: 13 * u))
         .background(Front(style: style))
         .environment(\.style, style)
     }

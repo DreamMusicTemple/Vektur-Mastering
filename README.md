@@ -1,7 +1,7 @@
 # Vektur Mastering
 
 Professional mastering, vocal, choir and reverb suite for iPad and iPhone (standalone and AUv3), in development.
-What exists today is the mastering and dynamics engine, the reverb engine (41 algorithms), the vocal engine, the choir engine, an AUv3 / standalone shell and a temporary test panel.
+What exists today is the mastering and dynamics engine, the reverb engine (41 algorithms), the vocal engine, the choir engine, an AUv3 / standalone shell and the hardware rack interface.
 `docs/SPEC-STATUS.md` tracks every part of the specification. Not yet tested on a real iPad or in a DAW.
 
 `brew install xcodegen && xcodegen` creates the Xcode project. The Build workflow does the same on GitHub's Macs.
@@ -10,7 +10,8 @@ What exists today is the mastering and dynamics engine, the reverb engine (41 al
 |---|---|
 | `Core/` | C++20 engine, no Apple dependencies |
 | `Bridge/`, `AU/` | Objective-C++ render bridge and the audio unit (`aufx` `vMst` `Dmtp`; never change after release) |
-| `App/`, `Extension/`, `Panel/` | Standalone app, AUv3 extension, temporary test panel |
+| `App/`, `Extension/` | Standalone app, AUv3 extension |
+| `Rack/`, `Art/` | Rack interface and its materials; `tools/art/render.py` draws every texture and knob |
 | `Tests/`, `XCTests/` | Engine measurements (any machine), audio unit tests (simulator) |
 
 | File | What |

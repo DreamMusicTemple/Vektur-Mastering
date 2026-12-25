@@ -24,7 +24,7 @@ struct MasteringPage: View {
         RackUnit(title: "EQUALISER", style: .mastering, power: model[1103]) {
             VStack(spacing: 8 * u) {
                 GlassWindow { CurveView(model: model, module: 1, handles: Self.handles(model), selected: $band).frame(height: 230 * u) }
-                HStack(spacing: 6 * u) { ForEach(0..<8, id: \.self) { b in Key(text: "\(b + 1)", lit: b == band, color: Self.hue(b), width: 40, height: 32) { band = b }.frame(maxWidth: .infinity) } }
+                HStack(spacing: 6 * u) { ForEach(0..<8, id: \.self) { b in Key(text: "\(b + 1)", lit: b == band, color: Self.hue(b), width: 40, height: 32, fill: true) { band = b } } }
                 Panel { Flow(spacing: 6 * u) { ForEach(0..<9, id: \.self) { k in AutoControl(box: model[100 + band * 9 + k], label: ["BAND", "TYPE", "FREQUENCY", "GAIN", "Q", "SLOPE", "CHANNEL", "DYNAMIC", "DYN THRESH"][k], enabled: enabled(k)) } } }.id(band)
             }
         }
@@ -110,7 +110,7 @@ struct ChoirPage: View {
     let model: RackModel
     @Environment(\.u) private var u
     var body: some View {
-        ChoirUnit(model: model)
+        ChoirUnit(model: model, expandable: false)
         RackUnit(title: "SINGERS", style: .choir) { Flow(spacing: 8 * u) { Group_(model: model, title: "VARIATION", addresses: [1402, 1403, 1404, 1405, 1406], size: 60); Group_(model: model, title: "VOICE", addresses: [1407, 1409, 1418, 1419], size: 60); Group_(model: model, title: "SPACE", addresses: [1420, 1421, 1424, 1426, 1425], size: 60) } }
         RackUnit(title: "CUSTOM HARMONY", style: .choir) { VStack(spacing: 6 * u) { CustomNote(harmony: model[1410]); Flow(spacing: 8 * u) { ForEach(1411..<1415, id: \.self) { a in Picklist(box: model[a], label: "PART \(a - 1410)", width: 130) { model[a].set(Float($0 - 14)); model[1410].set(10) } } } } }
         RackUnit(title: "SINGER LEVELS & POSITIONS", style: .choir) {
@@ -130,12 +130,12 @@ struct ReverbPage: View {
         let use: (Int) -> Bool = { ReverbUse.active($0 - 1200, algorithm: Int(algorithm.value), shimmer: shimmer.value) }
         RackUnit(title: "REVERB", style: .reverb, power: model[1114], meter: 12, meters: model.meters) {
             Flow(spacing: 8 * u) {
-                AlgorithmList(model: model, box: algorithm, height: 420).frame(width: 220 * u).grow(0.3)
+                AlgorithmList(model: model, box: algorithm, height: 470).frame(minWidth: 210 * u, idealWidth: 210 * u, maxWidth: .infinity).grow(0.3)
                 VStack(spacing: 8 * u) {
                     Group_(model: model, title: "TIME & SPACE", addresses: [1204, 1205, 1206, 1207, 1208], enabled: use)
                     Group_(model: model, title: "TONE", addresses: [1209, 1210, 1217, 1218, 1224], enabled: use)
                     Group_(model: model, title: "MOTION", addresses: [1214, 1215, 1216, 1220], enabled: use)
-                }.frame(minWidth: 380 * u).grow(1)
+                }.grow(1)
                 VStack(spacing: 8 * u) { Panel("QUALITY") { QualityKeys(box: model[1201]) }; Panel { Fader(box: model[1203], label: "WET / DRY", height: 170) } }.grow(0.1)
             }
         }

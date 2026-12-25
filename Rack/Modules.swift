@@ -16,7 +16,7 @@ struct MasteringUnit: View {
                         ToggleKey(box: model[1107], text: "HEAT", color: .ledAmber, width: 44); ToggleKey(box: model[1109], text: "SMASH", color: .ledAmber, width: 44); ToggleKey(box: model[1112], text: "LIMIT", width: 44)
                     }
                 }.grow(1)
-                Panel { HStack(alignment: .top, spacing: 8 * u) { VStack(spacing: 8 * u) { Knob(box: model[900], label: "STEREO WIDTH", size: 70); PhaseWindow(meters: model.meters) }; VStack(spacing: 10 * u) { Knob(box: model[1100], label: "OUTPUT", size: 84); CompareKey(box: model[1102], meters: model.meters) } } }.grow(0.5)
+                Panel { HStack(alignment: .top, spacing: 8 * u) { VStack(spacing: 8 * u) { Knob(box: model[900], label: "WIDTH", size: 70); PhaseWindow(meters: model.meters) }; VStack(spacing: 10 * u) { Knob(box: model[1100], label: "OUTPUT", size: 84); CompareKey(box: model[1102], meters: model.meters) } } }.grow(0.5)
             }
         }
     }
@@ -61,16 +61,17 @@ struct VocalWindow: View {
                     }
                 }.frame(maxWidth: .infinity, minHeight: 118 * u)
             }
-            HStack(spacing: 6 * u) { ForEach(Array(["HPF", "EQ", "DYN", "EXCITE"].enumerated()), id: \.offset) { i, t in Key(text: t, lit: tab == i, color: .ledAmber, width: 50, height: 30) { tab = i }.frame(maxWidth: .infinity) } }
+            HStack(spacing: 6 * u) { ForEach(Array(["HPF", "EQ", "DYN", "EXCITE"].enumerated()), id: \.offset) { i, t in Key(text: t, lit: tab == i, color: .ledAmber, width: 50, height: 30, fill: true) { tab = i } } }
         }
     }
 }
 
 struct ChoirUnit: View {
     let model: RackModel
+    var expandable = true
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "CHOIR", style: .choir, power: model[1116], meter: 14, expand: { model.page = .choir }, meters: model.meters) {
+        RackUnit(title: "CHOIR", style: .choir, power: model[1116], meter: 14, expand: expandable ? { model.page = .choir } : nil, meters: model.meters) {
             Flow(spacing: 8 * u) {
                 Panel { VStack(spacing: 7 * u) { Picklist(box: model[1400], label: "CHOIR MODE", width: 190) { model.pickChoir($0) }; Slide(box: model[1401], label: "VOICES", width: 190); Picklist(box: model[1408], label: "CHARACTER", width: 190) } }.grow(0.6)
                 ChoirStage(model: model, meters: model.meters, voices: model[1401], width: model[1421], harmony: model[1410]).grow(1.4)
@@ -87,7 +88,7 @@ struct ReverbUnit: View {
     var body: some View {
         RackUnit(title: "REVERB", style: .reverb, power: model[1114], meter: 12, expand: { model.page = .reverb }, meters: model.meters) {
             Flow(spacing: 8 * u) {
-                AlgorithmList(model: model, box: model[1200]).frame(width: 186 * u).grow(0.4)
+                AlgorithmList(model: model, box: model[1200]).frame(minWidth: 186 * u, idealWidth: 186 * u, maxWidth: .infinity).grow(0.4)
                 Panel { HStack(spacing: 2 * u) { Knob(box: model[1204], label: "PRE-DELAY", size: 66); Knob(box: model[1205], label: "DECAY", size: 66); Knob(box: model[1206], label: "SIZE", size: 66); Knob(box: model[1209], label: "DAMPING", size: 66); Knob(box: model[1214], label: "MODULATION", size: 66) } }.grow(1)
                 Panel("QUALITY") { QualityKeys(box: model[1201]) }.grow(0.1)
                 Panel { HStack(spacing: 8 * u) { Knob(box: model[1222], label: "SHIMMER", size: 66); Fader(box: model[1203], label: "WET / DRY", height: 132) } }.grow(0.2)

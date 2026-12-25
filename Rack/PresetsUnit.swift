@@ -25,18 +25,19 @@ struct PresetsUnit: View {
     @Environment(\.u) private var u
     private enum Naming { case save, rename }
     static let categories = ["Mastering", "Electronic", "Drums", "Vocals", "Choir", "Reverb", "User"]
+    static func title(_ c: String) -> String { (["Vocals": "Vocal", "Drums": "Drum"][c] ?? c) + " Presets" }
     init(model: RackModel, settings: @escaping () -> Void) { self.model = model; store = model.presets; self.settings = settings }
 
     var body: some View {
         RackUnit(title: "PRESETS & SETTINGS", style: .presets) {
             Flow(spacing: 8 * u) {
-                list { ForEach(Self.categories, id: \.self) { c in row(c + " Presets", c == category) { category = c } } }.frame(width: 170 * u).grow(0.3)
+                list { ForEach(Self.categories, id: \.self) { c in row(Self.title(c), c == category) { category = c } } }.frame(minWidth: 170 * u, idealWidth: 170 * u, maxWidth: .infinity).grow(0.3)
                 list {
                     if category == "User" {
                         if store.user.isEmpty { Text("Nothing saved yet. SAVE keeps the whole rack.").font(.rack(14 * u)).foregroundStyle(Color(white: 0.6)).padding(8 * u) }
                         ForEach(store.user) { p in row(p.name, model.presetName == p.name) { model.load(user: p); pickedUser = p.name } }
                     } else { ForEach(VMBridge.factoryPresets.indices.filter { VMBridge.factoryPresets[$0].category == category }, id: \.self) { i in row(VMBridge.factoryPresets[i].name, model.presetName == VMBridge.factoryPresets[i].name) { model.load(factory: i); pickedUser = nil } } }
-                }.frame(width: 200 * u).grow(0.5)
+                }.frame(minWidth: 200 * u, idealWidth: 200 * u, maxWidth: .infinity).grow(0.5)
                 GlassWindow { VStack(alignment: .leading, spacing: 6 * u) { Text(model.presetName).font(.rack(20 * u, .bold)).foregroundStyle(Color.ledGreen).lineLimit(1).minimumScaleFactor(0.6); Text(model.presetNote).font(.rack(14.5 * u, .regular)).foregroundStyle(Color(white: 0.9)).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0); Text("SNAPSHOT \(model.slot == 0 ? "A" : "B")").font(.rack(13 * u)).foregroundStyle(Color.ledAmber) }.frame(minWidth: 170 * u, maxWidth: .infinity, minHeight: 150 * u, alignment: .topLeading) }.grow(1)
                 Panel { VStack(spacing: 8 * u) {
                     HStack(spacing: 8 * u) { Key(text: "Save") { text = pickedUser ?? "My \(model.presetName)"; naming = .save }; Key(text: "Rename") { text = pickedUser ?? ""; naming = .rename }.disabled(pickedUser == nil).opacity(pickedUser == nil ? 0.4 : 1); Key(text: "Delete") { confirmDelete = true }.disabled(pickedUser == nil).opacity(pickedUser == nil ? 0.4 : 1) }

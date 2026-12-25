@@ -42,7 +42,7 @@ struct VUMeter: View {
                     arc(-20, 0, ink, 1.6 * u); arc(0, 3, red, 5 * u)
                     for v in [-20.0, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3] {
                         var p = Path(); p.move(to: at(v, r)); p.addLine(to: at(v, r + 8 * u)); c.stroke(p, with: .color(v > 0 ? red : ink), lineWidth: 1.6 * u)
-                        if v != -2 && v != 2 { c.draw(Text(v > 0 ? "+\(Int(v))" : "\(Int(abs(v)))").font(.rack(14 * u, .bold)).foregroundStyle(v > 0 ? red : ink), at: at(v, r + 18 * u)) }
+                        if v != -2 && v != 2 { c.draw(Text(v > 0 ? "+\(Int(v))" : "\(Int(v))").font(.rack(14 * u, .bold)).foregroundStyle(v > 0 ? red : ink), at: at(v, r + 18 * u)) }
                     }
                     c.draw(Text("VU").font(.rack(23 * u, .heavy)).foregroundStyle(ink), at: CGPoint(x: s.width / 2, y: s.height * 0.70))
                 }
@@ -208,7 +208,7 @@ struct BandWindow: View {
         VStack(spacing: 6 * u) {
             HStack(spacing: 2 * u) { ForEach(0..<count, id: \.self) { b in Cell(threshold: model[406 + b * 5], ratio: model[407 + b * 5], gain: model[410 + b * 5], color: Self.colors[count == 3 && b == 2 ? 2 : b], selected: b == selected, meters: meters, band: b).overlay(TouchSurface(began: { _, _ in selected = b; from = model[406 + b * 5].value }, moved: { a, p, s in model[406 + b * 5].set(from + Float((a.y - p.y) / s.height) * 60) }, doubleTap: { model[406 + b * 5].reset() })) } }
                 .frame(minHeight: 108 * u).clipShape(RoundedRectangle(cornerRadius: 4 * u))
-            HStack(spacing: 8 * u) { ForEach(0..<count, id: \.self) { b in Key(text: count == 4 ? Self.names4[b] : Self.names3[b], lit: b == selected, color: Self.colors[count == 3 && b == 2 ? 2 : b], width: 50, height: 28) { selected = b }.frame(maxWidth: .infinity) } }
+            HStack(spacing: 8 * u) { ForEach(0..<count, id: \.self) { b in Key(text: count == 4 ? Self.names4[b] : Self.names3[b], lit: b == selected, color: Self.colors[count == 3 && b == 2 ? 2 : b], width: 50, height: 28, fill: true) { selected = b } } }
         }
     }
     private struct Cell: View {
@@ -226,7 +226,7 @@ struct BandWindow: View {
                 var fill = line; fill.addLine(to: CGPoint(x: s.width, y: s.height)); fill.addLine(to: CGPoint(x: 0, y: s.height)); c.fill(fill, with: .color(color.opacity(selected ? 0.24 : 0.10))); c.stroke(line, with: .color(color), lineWidth: 2.2 * u)
                 let k = pt(th); c.fill(Path(ellipseIn: CGRect(x: k.x - 7 * u, y: k.y - 7 * u, width: 14 * u, height: 14 * u)), with: .color(color))
                 c.fill(Path(CGRect(x: s.width - 6 * u, y: 0, width: 4 * u, height: s.height * CGFloat(min(1, gr / 18)))), with: .color(.ledAmber))
-                c.draw(Text(String(format: "-%.1f", gr)).font(.rack(12 * u)).foregroundStyle(gr > 0.1 ? Color.ledAmber : Color(white: 0.4)), at: CGPoint(x: 18 * u, y: 10 * u))
+                c.draw(Text(gr < 0.05 ? "0.0" : String(format: "-%.1f", gr)).font(.rack(12 * u)).foregroundStyle(gr > 0.1 ? Color.ledAmber : Color(white: 0.4)), at: CGPoint(x: 18 * u, y: 10 * u))
             }.background(Color(white: 0.03)).overlay(Rectangle().strokeBorder(color.opacity(selected ? 0.9 : 0.2), lineWidth: 1))
         }
     }
@@ -255,6 +255,7 @@ struct ChoirStage: View {
                     let tint = [style.accent, .ledGreen, .ledAmber, Color(red: 0.75, green: 0.6, blue: 1), Color(red: 1, green: 0.55, blue: 0.6)][part % 5].opacity(hz > 0 ? glow : 0.4)
                     c.fill(Path(ellipseIn: CGRect(x: x - 6 * u * k, y: y - 25 * u * k, width: 12 * u * k, height: 13 * u * k)), with: .color(tint)); var b = Path(); b.move(to: CGPoint(x: x - 12 * u * k, y: y + 9 * u * k)); b.addQuadCurve(to: CGPoint(x: x + 12 * u * k, y: y + 9 * u * k), control: CGPoint(x: x, y: y - 29 * u * k)); b.closeSubpath(); c.fill(b, with: .color(tint.opacity(0.8)))
                 }
+                do { let x = s.width / 2, y = s.height * 0.86; c.fill(Path(ellipseIn: CGRect(x: x - 7 * u, y: y - 29 * u, width: 14 * u, height: 15 * u)), with: .color(.white.opacity(hz > 0 ? 0.95 : 0.55))); var b = Path(); b.move(to: CGPoint(x: x - 14 * u, y: y + 10 * u)); b.addQuadCurve(to: CGPoint(x: x + 14 * u, y: y + 10 * u), control: CGPoint(x: x, y: y - 33 * u)); b.closeSubpath(); c.fill(b, with: .color(.white.opacity(hz > 0 ? 0.8 : 0.4))) }      // the lead singer
                 let m = hz > 0 ? Int((69 + 12 * log2(hz / 440)).rounded()) : 0
                 c.draw(Text(hz > 0 ? "HEARING  \(Self.notes[m % 12])\(m / 12 - 1)" : "SING ONE NOTE AT A TIME").font(.rack(13 * u)).foregroundStyle(hz > 0 ? style.accent : Color(white: 0.55)), at: CGPoint(x: s.width / 2, y: 9 * u))
             }.frame(minWidth: 230 * u, minHeight: 128 * u)

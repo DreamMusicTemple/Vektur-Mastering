@@ -60,7 +60,7 @@ struct Knob: View {
             }
             .frame(width: d * 1.2, height: d * 1.14)
             .overlay(TouchSurface(began: { _, _ in from = box.position; active = true }, moved: { a, b, _ in box.position = from + Double((a.y - b.y) + 0.35 * (b.x - a.x)) / 210 }, ended: { active = false }, doubleTap: { box.reset() }))
-            if let low, let high { HStack { Legend(low, 12); Spacer(minLength: 4 * u); Legend(high, 12) }.frame(width: d * 1.3) }
+            if let low, let high { HStack { Legend(low, 12); Spacer(minLength: 4 * u); Legend(high, 12) }.frame(width: d * 1.12) }
             if showValue { ValueBox(text: box.text, active: active) }
         }
         .opacity(enabled ? 1 : 0.32).allowsHitTesting(enabled)
@@ -162,14 +162,14 @@ struct KeycapStyle: ButtonStyle {
     }
 }
 struct Key: View {
-    let text: String; var lit = false; var color: Color?; var width: CGFloat = 62; var height: CGFloat = 38; var size: CGFloat = 13.5
+    let text: String; var lit = false; var color: Color?; var width: CGFloat = 62; var height: CGFloat = 38; var size: CGFloat = 13.5; var fill = false
     let action: () -> Void
     @Environment(\.u) private var u
     @Environment(\.style) private var style
     var body: some View {
         Button(action: action) {
             Text(text).font(.rack(size * u, .bold)).multilineTextAlignment(.center).foregroundStyle(lit ? Color(white: 0.05) : Color(white: 0.92)).lineLimit(2).minimumScaleFactor(0.6)
-                .padding(.horizontal, 5 * u).frame(minWidth: width * u, minHeight: height * u).contentShape(Rectangle())
+                .padding(.horizontal, 5 * u).frame(minWidth: width * u, maxWidth: fill ? .infinity : nil, minHeight: height * u).contentShape(Rectangle())
         }
         .buttonStyle(KeycapStyle(lit: lit ? (color ?? style.accent) : nil))
         .accessibilityAddTraits(lit ? .isSelected : [])

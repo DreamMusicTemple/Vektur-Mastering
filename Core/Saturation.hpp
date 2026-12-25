@@ -9,16 +9,14 @@ public:
     void reset() override { for (int c = 0; c < 2; c++) { os[c].reset(); dry[c].reset(); pre[c].reset(); post[c].reset(); low[c].reset(); lowp[c].reset(); tilt[c].reset(); dcx[c] = dcy[c] = 0; }
         for (auto* x : {&dr, &bal, &out, &mx, &tn, &wm, &cmp}) x->reset(); fade = 1; pend = -1; first = true; }
     int latency(int q) const override { return Oversampler::latency(q); }
-    static double shape(int model, double x, double b) {        // unity slope at zero, b = 0..1 adds even harmonics
-        const double o = 0.45 * b;
-        switch (model) {
-            case 0: { const double t = std::tanh(o); return (std::tanh(x + o) - t) / (1 - t * t); }
-            case 1: { const double v = x + o, k = o / std::sqrt(1 + o * o), s = std::pow(1 + o * o, 1.5);   // softer knee, long approach to saturation
-                      return (v / std::sqrt(1 + v * v) - k) * s; }
-            default: { const double v = x + o, a = v * v, k = o / std::sqrt(std::sqrt(1 + o * o * o * o)), s = std::pow(1 + o * o * o * o, 1.25);   // stays linear longer, then turns hard
-                      return (v / std::sqrt(std::sqrt(1 + a * a)) - k) * s; }
-        }
-    }
+    /// A saturation curve with unity slope at zero. Bias 0..1 adds even harmonics.
+    struct Curve { int model = 0; double o = 0, k = 0, s = 1;
+        Curve() = default;
+        Curve(int m, double b) : model(m), o(0.45 * b) { const double q = o * o; if (m == 0) { k = std::tanh(o); s = 1 / (1 - k * k); } else if (m == 1) { k = o / std::sqrt(1 + q); s = (1 + q) * std::sqrt(1 + q); } else { const double r = std::sqrt(std::sqrt(1 + q * q)); k = o / r; s = (1 + q * q) * r; } }
+        double operator()(double x) const { const double v = x + o, a = v * v; return model == 0 ? (std::tanh(v) - k) * s      // tape-inspired
+            : model == 1 ? (v / std::sqrt(1 + a) - k) * s                                                                  // valve-inspired: softer knee, long approach
+            : (v / std::sqrt(std::sqrt(1 + a * a)) - k) * s; } };                                                          // transistor-inspired: linear longer, then hard
+    static double shape(int model, double x, double b) { return Curve(model, b)(x); }
     void update(const double* p, int quality) override {
         q = quality; for (auto& d : dry) d.setDelay(latency(q));
         const int m = (int)p[Model]; if (first) { model = m; first = false; } else if (m != model) pend = m;
@@ -36,10 +34,11 @@ public:
         for (int i = 0; i < n; i++) {
             const double g = dr.next(), b = bal.next(), o = out.next() * cmp.next(), m = mx.next();
             if (pend >= 0) { fade -= fs; if (fade <= 0) { fade = 0; model = pend; pend = -1; } } else if (fade < 1) fade = std::min(1.0, fade + fs);
+            if (b != lastB || model != cv.model) { cv = Curve(model, b); lastB = b; }
             for (int c = 0; c < 2; c++) {
                 const double d = dry[c].tick(ch[c][i]);
                 double x = low[c].tick(cLow, pre[c].tick(cPre, ch[c][i])) * g;
-                x = os[c].process(x, q, [&](double v) { return shape(model, v, b); });
+                x = os[c].process(x, q, cv);
                 const double h = x - dcx[c] + dcA * dcy[c]; dcx[c] = x; dcy[c] = h;
                 x = tilt[c].tick(cTilt, lowp[c].tick(cLowP, post[c].tick(cPost, h))) * o;
                 ch[c][i] = d + (x - d) * m * fade;
@@ -47,7 +46,7 @@ public:
         }
     }
 private:
-    double sr = 48000, dcA = 0, dcx[2] = {}, dcy[2] = {}, fade = 1; int model = 0, pend = -1, q = 1; bool first = true;
+    double sr = 48000, dcA = 0, dcx[2] = {}, dcy[2] = {}, fade = 1; int model = 0, pend = -1, q = 1; bool first = true; Curve cv; double lastB = -1;
     Oversampler os[2]; FixedDelay dry[2]; SvfCoef cPre, cPost, cLow, cLowP, cTilt; SvfState pre[2], post[2], low[2], lowp[2], tilt[2]; Smooth dr, bal, out, mx, tn, wm, cmp;
 };
 
