@@ -13,7 +13,7 @@ settings:
     SWIFT_OBJC_BRIDGING_HEADER: Bridge/VekturMastering-Bridging-Header.h
     HEADER_SEARCH_PATHS: ["$(SRCROOT)/Core", "$(SRCROOT)/Bridge"]
   configs:
-    Release: { GCC_OPTIMIZATION_LEVEL: 3 }   # about 15% less CPU than -Os in the engine
+    Release: { GCC_OPTIMIZATION_LEVEL: 3 }
 targets:
   VekturMastering:
     type: application
