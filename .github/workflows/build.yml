@@ -13,9 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: Tests/run_tests.sh
   app:
-    name: "App and AUv3 (${{ matrix.mac }})"
-    strategy: { fail-fast: false, matrix: { mac: [macos-26, macos-15-intel] } }      # Apple-silicon machines are often full; Intel is the fallback
-    runs-on: ${{ matrix.mac }}
+    name: "App and AUv3 (${{ matrix.task }})"
+    strategy: { fail-fast: false, matrix: { task: [tests, screenshots] } }
+    runs-on: macos-15-intel      # the Apple-silicon pool is often full
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -38,24 +38,28 @@ jobs:
           xcodebuild build-for-testing -project VekturMastering.xcodeproj -scheme VekturMastering -configuration Release -destination "id=$IPAD_ID" \
             -derivedDataPath "$RUNNER_TEMP/dd" > "$RUNNER_TEMP/simbuild.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/simbuild.log" | sort -u | head -40; exit 1; }
       - name: Screenshots
-        timeout-minutes: 14
+        if: matrix.task == 'screenshots'
+        timeout-minutes: 35
         run: |
           set +e; eval "$(python3 tools/ci/pick_simulators.py | grep _ID=)"
           t() { perl -e 'alarm shift; exec @ARGV' "$@"; }      # every command has a time limit
           APP="$(find "$RUNNER_TEMP/dd/Build/Products" -name VekturMastering.app -path '*simulator*' | head -1)"; S="$RUNNER_TEMP/shots"; mkdir -p "$S"; ID=com.dreammusictemple.vekturmastering
           note() { echo "$(date +%T) $*" | tee -a "$S/log.txt"; }
-          shoot() { dev="$1"; name="$2"; wait="$3"; shift 3; t 20 xcrun simctl terminate "$dev" $ID 2>/dev/null; t 60 xcrun simctl launch "$dev" $ID "$@" > /dev/null; sleep "$wait"
+          shoot() { dev="$1"; name="$2"; wait="$3"; shift 3; t 40 xcrun simctl terminate "$dev" $ID 2>/dev/null
+            for i in $(seq 20); do pgrep -f 'VekturMastering.app/VekturMastering' > /dev/null || break; sleep 2; done
+            for i in 1 2 3; do t 120 xcrun simctl launch "$dev" $ID "$@" > /dev/null; pgrep -f 'VekturMastering.app/VekturMastering' > /dev/null && break; note "$name launch retry"; done; sleep "$wait"
             pid=$(pgrep -f 'VekturMastering.app/VekturMastering' | head -1); note "$name pid $pid cpu $(ps -o %cpu= -p "$pid")"; [ "$name" = ipad-master ] && t 25 sample "$pid" 4 -file "$S/profile.txt" > /dev/null 2>&1
             t 60 xcrun simctl io "$dev" screenshot "$S/$name.png" > /dev/null 2>&1; note "$name done $?"; }
           note boot; t 30 xcrun simctl boot "$IPAD_ID"; t 240 xcrun simctl bootstatus "$IPAD_ID" > /dev/null; note booted; t 90 xcrun simctl install "$IPAD_ID" "$APP"; note installed
           shoot "$IPAD_ID" ipad-master 25 -play 1 -preset "Analog Colour"
-          for p in reverb vocal mastering choir dynamics presets; do shoot "$IPAD_ID" ipad-$p 10 -play 1 -page $p; done
-          t 60 xcrun simctl shutdown "$IPAD_ID"; t 30 xcrun simctl boot "$IPHONE_ID"; t 240 xcrun simctl bootstatus "$IPHONE_ID" > /dev/null; t 90 xcrun simctl install "$IPHONE_ID" "$APP"; shoot "$IPHONE_ID" iphone-master 20 -play 1
+          for p in reverb vocal mastering choir dynamics presets; do shoot "$IPAD_ID" ipad-$p 25 -play 1 -page $p; done
+          t 60 xcrun simctl shutdown "$IPAD_ID"; t 30 xcrun simctl boot "$IPHONE_ID"; t 240 xcrun simctl bootstatus "$IPHONE_ID" > /dev/null; t 90 xcrun simctl install "$IPHONE_ID" "$APP"; shoot "$IPHONE_ID" iphone-master 40 -play 1
           exit 0
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-${{ matrix.mac }}", path: "${{ runner.temp }}/shots/*", if-no-files-found: ignore, retention-days: 14 }
+        with: { name: "shots-${{ matrix.task }}", path: "${{ runner.temp }}/shots/*", if-no-files-found: ignore, retention-days: 14 }
       - name: Audio unit tests (iPad simulator, Release)
+        if: matrix.task == 'tests'
         run: |
           eval "$(python3 tools/ci/pick_simulators.py | grep IPAD_ID)"
           xcodebuild test-without-building -project VekturMastering.xcodeproj -scheme VekturMastering -configuration Release -destination "id=$IPAD_ID" \
@@ -64,4 +68,4 @@ jobs:
           grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "build-${{ matrix.mac }}", path: "${{ runner.temp }}/*.log", if-no-files-found: ignore, retention-days: 14 }
+        with: { name: "build-${{ matrix.task }}", path: "${{ runner.temp }}/*.log", if-no-files-found: ignore, retention-days: 14 }
