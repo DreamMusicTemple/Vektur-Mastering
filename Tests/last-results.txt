@@ -1,0 +1,79 @@
+== Loudness (signals from EBU Tech 3341 / 3342)
+ ok  steady -23 dBFS tone                         -22.99 LUFS (want -23.0) at 44100 Hz
+ ok  steady -23 dBFS tone                         -22.99 LUFS (want -23.0) at 48000 Hz
+ ok  steady -23 dBFS tone                         -23.01 LUFS (want -23.0) at 96000 Hz
+ ok  relative gate                                -23.01 LUFS (want -23.0)
+ ok  absolute + relative gate                     -23.01 LUFS (want -23.0)
+ ok  stepped programme                            -22.98 LUFS (want -23.0)
+ ok  loudness range                               10.0 LU (want 10)
+ ok  loudness range                               5.0 LU (want 5)
+ ok  loudness range                               20.0 LU (want 20)
+ ok  loudness range                               15.0 LU (want 15)
+ ok  integrated after reset                       -22.99 LUFS (want -23.0)
+ ok  true-peak meter                              -6.02 dBTP (want -6.0 +0.2/-0.4), f/fs 0.250
+ ok  true-peak meter                              -6.01 dBTP (want -6.0 +0.2/-0.4), f/fs 0.167
+ ok  true-peak meter                              -6.02 dBTP (want -6.0 +0.2/-0.4), f/fs 0.125
+== Oversampling and saturation
+ ok  transparent and whole-sample latency         18 kHz error -86.8 dB, latency 47
+ ok  transparent and whole-sample latency         18 kHz error -103.0 dB, latency 55
+ ok  alias level, tape model                      Eco -20  Studio -43  Ultra -87 dB (below 20 kHz; 5 kHz tone, 18 dB drive)
+ ok  alias level, valve model                     Eco -24  Studio -50  Ultra -91 dB (below 20 kHz; 5 kHz tone, 18 dB drive)
+ ok  alias level, transistor model                Eco -23  Studio -47  Ultra -79 dB (below 20 kHz; 5 kHz tone, 18 dB drive)
+ ok  drive is level-compensated                   -18 dBFS RMS tone at 0/12/24 dB drive: -18.00 -18.00 -18.05 dB
+ ok  Harmonics control sets even order            2nd harmonic -200 -> -15 dB
+== Equaliser
+ ok  bell centre                                  measured 6.00, display 6.00, want 6.00 dB
+ ok  bell cut centre                              measured -9.00, display -9.00, want -9.00 dB
+ ok  low shelf plateau                            measured 5.00, display 5.00, want 5.00 dB
+ ok  high shelf plateau                           measured -4.00, display -4.00, want -4.00 dB
+ ok  48 dB/oct corner                             measured -3.01, display -3.01, want -3.01 dB
+ ok  48 dB/oct one octave down                    measured -48.17, display -48.17, want -48.20 dB
+ ok  24 dB/oct one octave down                    measured -24.10, display -24.10, want -24.10 dB
+ ok  side band leaves mono untouched              difference -200 dB
+ ok  dynamic band                                 quiet 0.00 dB, loud -8.00 dB (want 0, -8)
+== Dynamics
+ ok  4:1 static curve, Clean                      -10 dB in, -25.00 dB out (want -25)
+ ok  4:1 static curve, Bus                        -10 dB in, -25.03 dB out (want -25)
+ ok  4:1 static curve, Glue                       -10 dB in, -25.03 dB out (want -25)
+ ok  feedback loop stable, 20:1 / 0.05 ms         peak 0.19
+ ok  vari-mu stable, all 6 time constants         max drive, last peak 1.46
+ ok  vari-mu ratio rises with depth               10 dB steps come out as 5.2 then 3.7 dB
+ ok  bands sum flat                               3 bands: worst deviation 0.0000 dB, 25 Hz-20 kHz
+ ok  bands sum flat                               4 bands: worst deviation 0.0000 dB, 25 Hz-20 kHz
+ ok  transient shaper, level independent          crest +3.1 dB loud, +3.1 dB quiet
+== Limiter
+ ok  ceiling -1 dBTP holds (32x check)            worst -1.031 dBTP at 44100 Hz, look-ahead 1.5 ms
+ ok    stress: +6 dB white noise to Nyquist       -0.784 dBTP (over by up to 0.22 dB, tolerance 0.4)
+ ok  ceiling -1 dBTP holds (32x check)            worst -1.081 dBTP at 44100 Hz, look-ahead 3.0 ms
+ ok    stress: +6 dB white noise to Nyquist       -0.794 dBTP (over by up to 0.21 dB, tolerance 0.4)
+ ok  ceiling -1 dBTP holds (32x check)            worst -1.062 dBTP at 48000 Hz, look-ahead 1.5 ms
+ ok    stress: +6 dB white noise to Nyquist       -0.792 dBTP (over by up to 0.21 dB, tolerance 0.4)
+ ok  ceiling -1 dBTP holds (32x check)            worst -1.075 dBTP at 48000 Hz, look-ahead 3.0 ms
+ ok    stress: +6 dB white noise to Nyquist       -0.794 dBTP (over by up to 0.21 dB, tolerance 0.4)
+ ok  ceiling -1 dBTP holds (32x check)            worst -1.053 dBTP at 96000 Hz, look-ahead 1.5 ms
+ ok    stress: +6 dB white noise to Nyquist       -0.847 dBTP (over by up to 0.15 dB, tolerance 0.4)
+ ok  ceiling -1 dBTP holds (32x check)            worst -1.053 dBTP at 96000 Hz, look-ahead 3.0 ms
+ ok    stress: +6 dB white noise to Nyquist       -0.848 dBTP (over by up to 0.15 dB, tolerance 0.4)
+ ok  60 Hz, 6 dB of limiting                      THD 0.15 %
+== Rack
+ ok  all bypassed = bit-exact, delayed input      latency 106 frames (2.2 ms), 0 samples differ
+ ok  all bypassed = bit-exact, delayed input      latency 462 frames (9.6 ms), 0 samples differ
+ ok  all bypassed = bit-exact, delayed input      latency 494 frames (10.3 ms), 0 samples differ
+ ok  same sound at any 32-multiple buffer         512 vs 32: 0.0e+00
+ ok  odd buffer size (77)                         peak 0.378
+ ok  random automation + reordering               finite, peak 0.37, recoveries 0
+ ok  no memory allocation while rendering         0 allocations
+ ok  NaN / Inf input                              output stays finite and recovers
+ ok  module on/off is click-free                  largest step 1.1x the steady sine
+ ok  matched A/B                                  processed -8.9, original -8.9 LUFS
+ ok  invalid order / address rejected             
+ ok  parameter addresses unique                   168 parameters
+== CPU on this machine (one core, 128-frame buffers, every module on)
+     48000 Hz Eco       5.4 % of real time (worst buffer 17 %)
+     48000 Hz Studio    6.9 % of real time (worst buffer 19 %)
+     48000 Hz Ultra    10.7 % of real time (worst buffer 25 %)
+     96000 Hz Eco      14.1 % of real time (worst buffer 28 %)
+     96000 Hz Studio   18.5 % of real time (worst buffer 51 %)
+     96000 Hz Ultra    22.5 % of real time (worst buffer 49 %)
+
+64 checks, 0 failed

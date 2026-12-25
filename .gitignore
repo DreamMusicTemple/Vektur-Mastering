@@ -1,0 +1,6 @@
+Tests/build/
+.DS_Store
+*.xcodeproj/
+App/Info.plist
+Extension/Info.plist
+__pycache__/

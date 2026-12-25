@@ -1,0 +1,49 @@
+# Sound tests on Linux, then compile the app + AUv3 and run the audio unit tests on an iPad simulator. No signing, no secrets.
+name: Build
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  sound:
+    name: Sound engine tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: Tests/run_tests.sh
+  app:
+    name: App and AUv3
+    needs: sound
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: xcodebuild -version && brew install xcodegen && xcodegen
+      - name: Compile for iPad and iPhone (Release, unsigned)
+        run: |
+          xcodebuild build -project VekturMastering.xcodeproj -scheme VekturMastering -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u | head -60; exit 1; }
+          test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/VekturMastering.app/PlugIns/VekturMasteringAU.appex"
+          grep -E "warning:" "$RUNNER_TEMP/build.log" | sort -u | head -20 || true
+      - name: Error annotations
+        if: failure()
+        run: python3 tools/ci/annotate.py "$RUNNER_TEMP/build.log" 0 10
+      - name: Audio unit tests (iPad simulator, Release)
+        run: |
+          eval "$(python3 tools/ci/pick_simulators.py | grep IPAD_ID)"
+          xcodebuild test -project VekturMastering.xcodeproj -scheme VekturMastering -configuration Release -destination "id=$IPAD_ID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" > "$RUNNER_TEMP/test.log" 2>&1 || true
+          grep -E "error:|VM-RESULT|Test Case .*(passed|failed)|TEST (SUCCEEDED|FAILED)" "$RUNNER_TEMP/test.log" | sort -u | head -60
+          grep -q "TEST SUCCEEDED" "$RUNNER_TEMP/test.log"
+      - name: Screenshot of the app
+        run: |
+          eval "$(python3 tools/ci/pick_simulators.py | grep IPAD_ID)"
+          xcrun simctl boot "$IPAD_ID" || true; xcrun simctl bootstatus "$IPAD_ID"
+          xcrun simctl install "$IPAD_ID" "$(find "$RUNNER_TEMP/dd/Build/Products" -name VekturMastering.app -path '*simulator*' | head -1)"
+          xcrun simctl launch "$IPAD_ID" com.dreammusictemple.vekturmastering; sleep 8
+          xcrun simctl io "$IPAD_ID" screenshot "$RUNNER_TEMP/app.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "build-${{ github.run_number }}", path: "${{ runner.temp }}/*.log\n${{ runner.temp }}/app.png", if-no-files-found: ignore, retention-days: 14 }
