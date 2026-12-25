@@ -62,8 +62,9 @@ final class MasteringAUTests: XCTestCase {
     }
     func testFourInstancesCPU() throws {
         let units = try (0..<4).map { _ -> MasteringAudioUnit in let u = try make(); for m in 1...10 { u.parameter(AUParameterAddress(1102 + m))?.value = 1 }; return u }
-        let x = tone(0.3, seconds: 5), t0 = Date(); for u in units { _ = try render(u, x, block: 256) }
-        print(String(format: "VM-RESULT 4 instances, every module on: %.1f %% of real time in total", Date().timeIntervalSince(t0) / 5 * 100))
+        func cpu() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9 }   // ignores other work on the shared test machine
+        let x = tone(0.3, seconds: 5), t0 = cpu(); for u in units { _ = try render(u, x, block: 256) }
+        print(String(format: "VM-RESULT 4 instances, every module on: %.1f %% of real time in total", (cpu() - t0) / 5 * 100))
     }
     func testEveryParameterHasTextAndUniqueName() {
         XCTAssertEqual(Set(MasteringAudioUnit.infos.map(\.identifier)).count, MasteringAudioUnit.infos.count)

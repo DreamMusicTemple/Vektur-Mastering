@@ -99,7 +99,9 @@ private:
         for (int i = 0; i < n; i++) {
             if (settle > 0) settle--; else master = clampd(master + (change ? -fs : fs), 0, 1); if (change && settle > 0) master = 0;
             cm = clampd(cm + (cmp ? fs : -fs), 0, 1); hb = clampd(hb + (hbT ? fs : -fs), 0, 1); const double mg = cmpG.next();
-            double l = L[i] + (dl[i] * mg - L[i]) * cm, r = R[i] + (dr[i] * mg - R[i]) * cm; l = (l + (dl[i] - l) * hb) * master; r = (r + (dr[i] - r) * hb) * master;
+            double l = L[i] + (dl[i] * mg - L[i]) * cm, r = R[i] + (dr[i] * mg - R[i]) * cm;
+            if (hb >= 1) { l = dl[i]; r = dr[i]; } else { l += (dl[i] - l) * hb; r += (dr[i] - r) * hb; }   // full bypass is the input itself, no arithmetic
+            l *= master; r *= master;
             vu += (0.5 * (l * l + r * r) - vu) * av;
             if (orr) { ol[i] = (float)l; orr[i] = (float)r; } else ol[i] = (float)(0.5 * (l + r));
             po[0] = std::max(po[0], (float)std::fabs(l)); po[1] = std::max(po[1], (float)std::fabs(r));

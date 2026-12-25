@@ -82,11 +82,11 @@ struct FixedDelay {
 };
 
 /// Dot product the compiler may vectorise (only here: the rest of the Core keeps strict floating point).
-inline double dot(const double* a, const double* b, int n) {
+template <class T> inline T dot(const T* a, const T* b, int n) {
 #if defined(__clang__)
 #pragma clang fp reassociate(on)
 #endif
-    double s = 0; for (int k = 0; k < n; k++) s += a[k] * b[k];
+    T s = 0; for (int k = 0; k < n; k++) s += a[k] * b[k];
     return s;
 }
 
@@ -138,22 +138,24 @@ struct Oversampler {
 /// Inter-sample peak estimate: 8x windowed-sinc interpolation. Result refers to the span that starts kDelay samples ago.
 struct TruePeak {
     static constexpr int P = 8, T = 64, kDelay = T / 2;   // long filter: peaks close to Nyquist are read correctly
-    static const std::array<std::array<double, T>, P>& table() {
+    using Table = std::array<std::array<float, T>, P>;          // single precision is ample for a detector and twice as fast
+    static const Table& table() {
         static const auto t = [] { std::array<std::array<double, T>, P> h{};
             for (int p = 0; p < P; p++) { double sum = 0;
                 for (int k = 0; k < T; k++) { const double x = k - kDelay + (double)p / P, r = x / (T / 2 + 0.0);
                     const double w = std::fabs(r) >= 1 ? 0 : besselI0(4.5 * std::sqrt(1 - r * r)) / besselI0(4.5);
                     h[p][k] = (std::fabs(x) < 1e-12 ? 1 : std::sin(kPi * x) / (kPi * x)) * w; sum += h[p][k]; }
                 for (auto& v : h[p]) v /= sum; }
-            return h; }();
+            Table f{}; for (int p = 0; p < P; p++) for (int k = 0; k < T; k++) f[p][k] = (float)h[p][k];
+            return f; }();
         return t;
     }
-    const std::array<std::array<double, T>, P>* h = &table();
-    double z[2 * T] = {}; int pos = 0;
-    void reset() { std::fill(z, z + 2 * T, 0.0); }
+    const Table* h = &table();
+    float z[2 * T] = {}; int pos = 0;
+    void reset() { std::fill(z, z + 2 * T, 0.f); }
     double tick(double x) {
-        pos = pos ? pos - 1 : T - 1; z[pos] = z[pos + T] = x;
-        const double* v = z + pos; double m = std::fabs(v[kDelay]);
+        pos = pos ? pos - 1 : T - 1; z[pos] = z[pos + T] = (float)x;
+        const float* v = z + pos; float m = std::fabs(v[kDelay]);
         for (int p = 1; p < P; p++) m = std::max(m, std::fabs(dot((*h)[p].data(), v, T)));
         return m;
     }

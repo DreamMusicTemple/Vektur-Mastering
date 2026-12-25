@@ -59,6 +59,7 @@
  ok  all bypassed = bit-exact, delayed input      latency 106 frames (2.2 ms), 0 samples differ
  ok  all bypassed = bit-exact, delayed input      latency 462 frames (9.6 ms), 0 samples differ
  ok  all bypassed = bit-exact, delayed input      latency 494 frames (10.3 ms), 0 samples differ
+ ok  host bypass = bit-exact, modules running     0 samples differ
  ok  same sound at any 32-multiple buffer         512 vs 32: 0.0e+00
  ok  odd buffer size (77)                         peak 0.378
  ok  random automation + reordering               finite, peak 0.37, recoveries 0
@@ -69,11 +70,11 @@
  ok  invalid order / address rejected             
  ok  parameter addresses unique                   168 parameters
 == CPU on this machine (one core, 128-frame buffers, every module on)
-     48000 Hz Eco       5.4 % of real time (worst buffer 17 %)
-     48000 Hz Studio    6.9 % of real time (worst buffer 19 %)
-     48000 Hz Ultra    10.7 % of real time (worst buffer 25 %)
-     96000 Hz Eco      14.1 % of real time (worst buffer 28 %)
-     96000 Hz Studio   18.5 % of real time (worst buffer 51 %)
-     96000 Hz Ultra    22.5 % of real time (worst buffer 49 %)
+     48000 Hz Eco       7.1 % of real time (worst buffer 117 %)
+     48000 Hz Studio   10.3 % of real time (worst buffer 21 %)
+     48000 Hz Ultra    13.1 % of real time (worst buffer 27 %)
+     96000 Hz Eco      14.3 % of real time (worst buffer 30 %)
+     96000 Hz Studio   20.7 % of real time (worst buffer 40 %)
+     96000 Hz Ultra    26.1 % of real time (worst buffer 53 %)
 
-64 checks, 0 failed
+65 checks, 0 failed

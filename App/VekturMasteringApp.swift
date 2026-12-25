@@ -31,6 +31,6 @@ struct ContentView: View {
         }
         .background(Color(white: 0.08)).preferredColorScheme(.dark).tint(.green)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { if case .success(let url) = $0 { host.open(url) } }
-        .onChange(of: phase) { host.model?.setVisible($0 == .active) }
+        .onChange(of: phase) { _, now in host.model?.setVisible(now == .active) }
     }
 }
