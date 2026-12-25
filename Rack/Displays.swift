@@ -217,13 +217,14 @@ struct BandWindow: View {
         @Environment(\.u) private var u
         var body: some View {
             let gr = withUnsafeBytes(of: meters.m.bandReduction) { $0.bindMemory(to: Float.self)[band] }
+            let th = threshold.value, ra = ratio.value, gn = gain.value
             Canvas { c, s in
                 for i in 1..<6 { var p = Path(); p.move(to: CGPoint(x: 0, y: s.height * CGFloat(i) / 6)); p.addLine(to: CGPoint(x: s.width, y: s.height * CGFloat(i) / 6)); p.move(to: CGPoint(x: s.width * CGFloat(i) / 6, y: 0)); p.addLine(to: CGPoint(x: s.width * CGFloat(i) / 6, y: s.height)); c.stroke(p, with: .color(.white.opacity(0.07)), lineWidth: 1) }
-                func out(_ x: Float) -> Float { let o = x - threshold.value; return x - (o > 0 ? o * (1 - 1 / ratio.value) : 0) + gain.value }
+                func out(_ x: Float) -> Float { let o = x - th; return x - (o > 0 ? o * (1 - 1 / ra) : 0) + gn }
                 func pt(_ x: Float) -> CGPoint { CGPoint(x: s.width * CGFloat((x + 60) / 60), y: s.height * CGFloat(1 - (out(x) + 60) / 66)) }
                 var line = Path(); for i in 0...40 { let q = pt(-60 + 1.5 * Float(i)); if i == 0 { line.move(to: q) } else { line.addLine(to: q) } }
                 var fill = line; fill.addLine(to: CGPoint(x: s.width, y: s.height)); fill.addLine(to: CGPoint(x: 0, y: s.height)); c.fill(fill, with: .color(color.opacity(selected ? 0.24 : 0.10))); c.stroke(line, with: .color(color), lineWidth: 2.2 * u)
-                let k = pt(threshold.value); c.fill(Path(ellipseIn: CGRect(x: k.x - 7 * u, y: k.y - 7 * u, width: 14 * u, height: 14 * u)), with: .color(color))
+                let k = pt(th); c.fill(Path(ellipseIn: CGRect(x: k.x - 7 * u, y: k.y - 7 * u, width: 14 * u, height: 14 * u)), with: .color(color))
                 c.fill(Path(CGRect(x: s.width - 6 * u, y: 0, width: 4 * u, height: s.height * CGFloat(min(1, gr / 18)))), with: .color(.ledAmber))
                 c.draw(Text(String(format: "-%.1f", gr)).font(.rack(12 * u)).foregroundStyle(gr > 0.1 ? Color.ledAmber : Color(white: 0.4)), at: CGPoint(x: 18 * u, y: 10 * u))
             }.background(Color(white: 0.03)).overlay(Rectangle().strokeBorder(color.opacity(selected ? 0.9 : 0.2), lineWidth: 1))
