@@ -54,7 +54,7 @@ jobs:
           shoot "$IPAD_ID" ipad-master 25 -play 1 -preset "Analog Colour"
           shoot "$IPAD_ID" ipad-dials-a 20 -play 1 -dials '{mastering=scientific;vocal=porcelain;choir=aqua;reverb=holo;dynamics=wood;}'
           shoot "$IPAD_ID" ipad-dials-b 20 -play 1 -dials '{mastering=modular;vocal=chrome;choir=blueprint;reverb=interstellar;dynamics=mecha;}'
-          shoot "$IPAD_ID" ipad-dials-choose 15 -choose reverb -dials '{reverb=holo;}'
+          shoot "$IPAD_ID" ipad-dials-choose 40 -choose reverb -dials '{reverb=holo;}'
           for p in reverb vocal mastering choir dynamics presets; do shoot "$IPAD_ID" ipad-$p 25 -play 1 -page $p; done
           t 60 xcrun simctl shutdown "$IPAD_ID"; t 30 xcrun simctl boot "$IPHONE_ID"; t 500 xcrun simctl bootstatus "$IPHONE_ID" > /dev/null; t 400 xcrun simctl install "$IPHONE_ID" "$APP"; note "installed on iPhone $?"; shoot "$IPHONE_ID" iphone-master 40 -play 1; shoot "$IPHONE_ID" iphone-dials 25 -choose vocal
           exit 0

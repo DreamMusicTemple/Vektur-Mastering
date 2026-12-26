@@ -5,7 +5,7 @@ The original product specification governs this project. A row is **Done** only 
 
 | Part | Requirement | Status |
 |---|---|---|
-| 1 | Vertical hardware rack, six pages, per-module identity, info button | Built. All pages checked on iPad simulator screenshots, and the Master page on iPhone. Not yet touched on a real iPad |
+| 1 | Vertical hardware rack, six pages, per-module identity, info button | Built. All pages checked on iPad simulator screenshots, and the Master page on iPhone. Not yet touched on a real iPad. 13 dial designs, chosen separately for each module (`Rack/Dials.swift`) |
 | 2 | Modular C++ DSP separate from UI; no allocation, locks or I/O when rendering; smoothing; anti-aliasing; denormals; latency | Done for the modules that exist (off-device tests) |
 | 2 | Tail reporting for time-based processors | Done: follows algorithm, decay, pre-delay and feedback; endless tails report 60 s |
 | 3.1 | Input gain, balance, DC filter, mono, peak metering | Done |
