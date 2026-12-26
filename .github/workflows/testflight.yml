@@ -90,14 +90,15 @@ jobs:
       - name: Test the API key with Apple
         run: python3 tools/ci/check_asc_key.py
 
+      # Not signed here; the export step below signs it with the App Store distribution certificate. Automatic
+      # signing at this point would ask for a development profile, which needs a device registered on the account.
       - name: Archive (Release)
         run: |
           set -o pipefail
           if xcodebuild archive \
             -project VekturMastering.xcodeproj -scheme VekturMastering -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VekturMastering.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             > "$RUNNER_TEMP/archive.log" 2>&1; then
             grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" "$RUNNER_TEMP/archive.log" || true
