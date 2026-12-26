@@ -79,7 +79,8 @@ struct SettingsSheet: View {
                     Picker("Processing quality", selection: Binding(get: { Int(quality.value) }, set: { quality.set(Float($0)) })) { Text("Eco").tag(0); Text("Studio").tag(1); Text("Ultra").tag(2) }.pickerStyle(.segmented)
                     LabeledContent("Delay at this quality", value: String(format: "%.1f ms", model.au.latency * 1000))
                 } header: { Text("Processing") } footer: { Text("Eco uses the least power and has the shortest delay. Ultra keeps heavy saturation cleanest. The reverb and choir have their own quality settings.") }
-                Section { Button("Restart loudness measurement") { model.au.dsp.resetLoudness() } } header: { Text("Metering") } footer: { Text("Loudness follows ITU-R BS.1770 and EBU R 128. On the VU meter, 0 VU is -18 dBFS.") }
+                Section { NavigationLink("Dials") { DialPicker(module: .mastering) } } header: { Text("Appearance") } footer: { Text("Choose a dial design for each module. The dial key on a module's front opens the same choices.") }
+                Section { Button("Restart loudness measurement") { model.au.dsp.resetLoudness() } } header: { Text("Metering") } footer: { Text("Loudness follows ITU-R BS.1770 and EBU R 128. Tap the VU meter to change the level that reads 0 VU.") }
                 Section("About") {
                     LabeledContent("Version", value: version)
                     Link("Website", destination: URL(string: "https://dreammusictemple.github.io/")!)

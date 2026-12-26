@@ -2,12 +2,13 @@ import SwiftUI
 
 /// The hardware personality of a module.
 struct ModuleStyle {
+    var dial: DialModule? = nil
     var metal: String, knob: String, accent: Color, fader: String, pointer: Color, corner: CGFloat, glow: Color
-    static let mastering = ModuleStyle(metal: "MetalBlue", knob: "KnobStudio", accent: .ledGreen, fader: "FaderCap", pointer: .white, corner: 8, glow: .ledGreen)
-    static let vocal = ModuleStyle(metal: "MetalGreen", knob: "KnobSilver", accent: .ledGreen, fader: "FaderCap", pointer: Color(white: 0.08), corner: 8, glow: .ledGreen)
-    static let choir = ModuleStyle(metal: "MetalTeal", knob: "KnobTeal", accent: Color(red: 0.25, green: 0.95, blue: 0.9), fader: "FaderCapBlack", pointer: Color(red: 0.75, green: 1, blue: 1), corner: 14, glow: Color(red: 0.25, green: 0.95, blue: 0.9))
-    static let reverb = ModuleStyle(metal: "MetalPurple", knob: "KnobViolet", accent: Color(red: 0.76, green: 0.58, blue: 1), fader: "FaderCap", pointer: .white, corner: 10, glow: Color(red: 0.7, green: 0.45, blue: 1))
-    static let dynamics = ModuleStyle(metal: "MetalBronze", knob: "KnobBrass", accent: Color(red: 1, green: 0.8, blue: 0.15), fader: "FaderCapBlack", pointer: Color(white: 0.06), corner: 4, glow: Color(red: 1, green: 0.7, blue: 0.1))
+    static let mastering = ModuleStyle(dial: .mastering, metal: "MetalBlue", knob: "KnobStudio", accent: .ledGreen, fader: "FaderCap", pointer: .white, corner: 8, glow: .ledGreen)
+    static let vocal = ModuleStyle(dial: .vocal, metal: "MetalGreen", knob: "KnobSilver", accent: .ledGreen, fader: "FaderCap", pointer: Color(white: 0.08), corner: 8, glow: .ledGreen)
+    static let choir = ModuleStyle(dial: .choir, metal: "MetalTeal", knob: "KnobTeal", accent: Color(red: 0.25, green: 0.95, blue: 0.9), fader: "FaderCapBlack", pointer: Color(red: 0.75, green: 1, blue: 1), corner: 14, glow: Color(red: 0.25, green: 0.95, blue: 0.9))
+    static let reverb = ModuleStyle(dial: .reverb, metal: "MetalPurple", knob: "KnobViolet", accent: Color(red: 0.76, green: 0.58, blue: 1), fader: "FaderCap", pointer: .white, corner: 10, glow: Color(red: 0.7, green: 0.45, blue: 1))
+    static let dynamics = ModuleStyle(dial: .dynamics, metal: "MetalBronze", knob: "KnobBrass", accent: Color(red: 1, green: 0.8, blue: 0.15), fader: "FaderCapBlack", pointer: Color(white: 0.06), corner: 4, glow: Color(red: 1, green: 0.7, blue: 0.1))
     static let presets = ModuleStyle(metal: "MetalSlate", knob: "KnobStudio", accent: .ledGreen, fader: "FaderCap", pointer: .white, corner: 6, glow: .ledGreen)
     static let chassis = ModuleStyle(metal: "MetalGraphite", knob: "KnobStudio", accent: .ledGreen, fader: "FaderCap", pointer: .white, corner: 6, glow: .ledGreen)
 }
@@ -143,18 +144,20 @@ struct RackUnit<Content: View>: View {
     var meter: Int?
     var expand: (() -> Void)?
     var meters: MeterModel?
+    var chooseDials = false
     @Environment(\.u) private var u
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8 * u) {
             HStack(spacing: 12 * u) {
-                Text(title).font(.rack(21 * u, .semibold)).tracking(0.8 * u).foregroundStyle(Color(white: 0.96))
+                Text(title).font(.rack(21 * u, .semibold)).tracking(0.8 * u).foregroundStyle(Color(white: 0.96)).lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.horizontal, 26 * u).frame(height: 32 * u)
                     .background(RoundedRectangle(cornerRadius: 5 * u).fill(LinearGradient(colors: [Color(white: 0.04), Color(white: 0.11)], startPoint: .top, endPoint: .bottom)))
                     .overlay(RoundedRectangle(cornerRadius: 5 * u).strokeBorder(LinearGradient(colors: [.black, .white.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5 * u))
                 if let power { PowerSwitch(box: power, title: title) }
                 Spacer(minLength: 0)
+                if chooseDials, let dial = style.dial { DialKey(module: dial) }
                 if let expand {
                     Button(action: expand) {
                         HStack(spacing: 5 * u) { Text("ALL CONTROLS").font(.rack(12 * u)); Image(systemName: "chevron.right").font(.system(size: 10 * u, weight: .bold)) }

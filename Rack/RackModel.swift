@@ -45,6 +45,7 @@ enum RackPage: String, CaseIterable { case master, vocal, choir, reverb, dynamic
     let presets = PresetStore()
     @Published var order: [Int] = []
     @Published var page: RackPage = .master
+    @Published var dialsFor: DialModule?         // the module whose dials are being chosen
     @Published var presetName = "Init"
     @Published var presetNote = "Every module at its default setting."
     @Published var slot = 0                      // A = 0, B = 1

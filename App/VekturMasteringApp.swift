@@ -24,6 +24,7 @@ struct ContentView: View {
             let d = UserDefaults.standard
             if let n = d.string(forKey: "preset"), let i = VMBridge.factoryPresets.firstIndex(where: { $0.name == n }) { m.load(factory: i) }
             if let p = d.string(forKey: "page").flatMap(RackPage.init) { m.page = p }
+            if let k = d.string(forKey: "choose").flatMap(DialModule.init(rawValue:)) { m.dialsFor = k }
             if d.bool(forKey: "play") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if !host.playing { host.toggle() } } }
         }
     }

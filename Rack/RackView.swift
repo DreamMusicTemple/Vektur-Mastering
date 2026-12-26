@@ -5,6 +5,7 @@ struct RackView: View {
     @ObservedObject var model: RackModel
     var top: AnyView?
     @State private var settings = false
+    @ObservedObject private var dials = DialChoices.shared
 
     static func scale(_ w: CGFloat) -> CGFloat { w >= 700 ? min(1.3, max(0.74, w / 1024)) : min(1.0, max(0.82, w / 430)) }
 
@@ -31,11 +32,12 @@ struct RackView: View {
                 }
                 .id(model.page)
             }
-            .environment(\.u, u)
+            .environment(\.u, u).environment(\.dials, dials.map).environment(\.openDials, { [weak model = self.model] module in model?.dialsFor = module })
             .background(LinearGradient(colors: [Color(white: 0.05), Color(white: 0.02)], startPoint: .leading, endPoint: .trailing).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
         .sheet(isPresented: $settings) { SettingsSheet(model: model) }
+        .sheet(item: $model.dialsFor) { DialSheet(module: $0) }
     }
 }
 

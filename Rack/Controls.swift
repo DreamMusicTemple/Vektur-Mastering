@@ -44,6 +44,7 @@ struct Knob: View {
     var enabled = true
     @Environment(\.u) private var u
     @Environment(\.style) private var style
+    @Environment(\.dials) private var dials
     @State private var from = 0.0
     @State private var active = false
 
@@ -51,13 +52,7 @@ struct Knob: View {
         let p = box.position, d = size * u
         VStack(spacing: 3 * u) {
             if let label { Legend(label, 13.5) }
-            ZStack {
-                Ticks().stroke(.white.opacity(0.55), lineWidth: 1.3 * u).frame(width: d * 1.16, height: d * 1.16)
-                Circle().trim(from: 0.125, to: 0.875).stroke(.black.opacity(0.7), style: StrokeStyle(lineWidth: 4.5 * u)).rotationEffect(.degrees(90)).frame(width: d * 1.0, height: d * 1.0)
-                arc(p).stroke(style.accent, style: StrokeStyle(lineWidth: 3.2 * u, lineCap: .round)).frame(width: d * 1.0, height: d * 1.0).shadow(color: style.glow.opacity(0.9), radius: active ? 6 * u : 3 * u)
-                Image(style.knob).resizable().frame(width: d * 1.12, height: d * 1.12)
-                Capsule().fill(style.pointer).frame(width: 3.4 * u, height: d * 0.2).shadow(color: .black.opacity(0.5), radius: 1).offset(y: -d * 0.245).rotationEffect(.degrees(-135 + 270 * p))
-            }
+            DialFace(kind: style.dial.flatMap { dials[$0] } ?? .rack, position: p, bipolar: box.isBipolar, size: d, active: active)
             .frame(width: d * 1.2, height: d * 1.14)
             .overlay(TouchSurface(began: { _, _ in from = box.position; active = true }, moved: { a, b, _ in box.position = from + Double((a.y - b.y) + 0.35 * (b.x - a.x)) / 210 }, ended: { active = false }, doubleTap: { box.reset() }))
             if let low, let high { HStack { Legend(low, 12); Spacer(minLength: 4 * u); Legend(high, 12) }.frame(width: d * 1.12) }
@@ -68,14 +63,6 @@ struct Knob: View {
         .accessibilityLabel(box.info.name).accessibilityValue(box.text)
         .accessibilityAdjustableAction { box.position += $0 == .increment ? 0.05 : -0.05 }
         .accessibilityHint(enabled ? "" : "Not used by the current setting")
-    }
-    private func arc(_ p: Double) -> some Shape { let a = box.isBipolar ? 0.5 : 0, lo = min(a, p), hi = max(a, p); return Circle().trim(from: 0.125 + 0.75 * lo, to: 0.125 + 0.75 * max(hi, lo + 0.004)).rotation(.degrees(90)) }
-    private struct Ticks: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path(); let c = CGPoint(x: r.midX, y: r.midY), R = r.width / 2
-            for i in 0...10 { let a = (-225 + 27 * Double(i)) * .pi / 180, k = i % 5 == 0 ? 0.90 : 0.94; p.move(to: CGPoint(x: c.x + R * k * cos(a), y: c.y + R * k * sin(a))); p.addLine(to: CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a))) }
-            return p
-        }
     }
 }
 struct ValueBox: View {

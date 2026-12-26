@@ -21,7 +21,7 @@ struct MasteringPage: View {
     @State private var band = 2
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "EQUALISER", style: .mastering, power: model[1103]) {
+        RackUnit(title: "EQUALISER", style: .mastering, power: model[1103], chooseDials: true) {
             VStack(spacing: 8 * u) {
                 GlassWindow { CurveView(model: model, module: 1, handles: Self.handles(model), selected: $band).frame(height: 230 * u) }
                 HStack(spacing: 6 * u) { ForEach(0..<8, id: \.self) { b in Key(text: "\(b + 1)", lit: b == band, color: Self.hue(b), width: 40, height: 32, fill: true) { band = b } } }
@@ -85,7 +85,7 @@ struct VocalPage: View {
     @State private var band = 0
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "VOCAL TONE", style: .vocal, power: model[1115], meter: 13, meters: model.meters) {
+        RackUnit(title: "VOCAL TONE", style: .vocal, power: model[1115], meter: 13, meters: model.meters, chooseDials: true) {
             VStack(spacing: 8 * u) {
                 GlassWindow { CurveView(model: model, module: 13, handles: (0..<3).map { CurveView.Handle(freq: model[1313 + 5 * $0], gain: model[1314 + 5 * $0], on: nil, color: BandWindow.colors[$0], name: "\($0 + 1)") }, range: 15, selected: $band).frame(height: 200 * u) }
                 Flow(spacing: 8 * u) {
@@ -128,7 +128,7 @@ struct ReverbPage: View {
     init(model: RackModel) { self.model = model; algorithm = model[1200]; shimmer = model[1222] }
     var body: some View {
         let use: (Int) -> Bool = { ReverbUse.active($0 - 1200, algorithm: Int(algorithm.value), shimmer: shimmer.value) }
-        RackUnit(title: "REVERB", style: .reverb, power: model[1114], meter: 12, meters: model.meters) {
+        RackUnit(title: "REVERB", style: .reverb, power: model[1114], meter: 12, meters: model.meters, chooseDials: true) {
             Flow(spacing: 8 * u) {
                 AlgorithmList(model: model, box: algorithm, height: 470).frame(minWidth: 210 * u, idealWidth: 210 * u, maxWidth: .infinity).grow(0.3)
                 VStack(spacing: 8 * u) {
@@ -150,7 +150,7 @@ struct DynamicsPage: View {
     @Environment(\.u) private var u
     init(model: RackModel) { self.model = model; bands = model[400] }
     var body: some View {
-        RackUnit(title: "MULTIBAND COMPRESSOR", style: .dynamics, power: model[1106], meter: 4, meters: model.meters) {
+        RackUnit(title: "MULTIBAND COMPRESSOR", style: .dynamics, power: model[1106], meter: 4, meters: model.meters, chooseDials: true) {
             VStack(spacing: 8 * u) {
                 BandWindow(model: model, meters: model.meters, bands: bands, selected: $band).frame(minHeight: 200 * u)
                 Flow(spacing: 8 * u) {

@@ -6,7 +6,7 @@ struct MasteringUnit: View {
     let model: RackModel
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "MASTERING", style: .mastering, meter: 10, expand: { model.page = .mastering }, meters: model.meters) {
+        RackUnit(title: "MASTERING", style: .mastering, meter: 10, expand: { model.page = .mastering }, meters: model.meters, chooseDials: true) {
             Flow(spacing: 8 * u) {
                 Panel { HStack(spacing: 10 * u) { Knob(box: model[0], label: "INPUT", size: 88); Live(width: 206, height: 122) { LoudnessWindow(meters: model.meters) { model.au.dsp.resetLoudness() } } } }.grow(1.2)
                 VStack(spacing: 8 * u) {
@@ -32,7 +32,7 @@ struct VocalUnit: View {
     let model: RackModel
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "VOCAL", style: .vocal, power: model[1115], meter: 13, expand: { model.page = .vocal }, meters: model.meters) {
+        RackUnit(title: "VOCAL", style: .vocal, power: model[1115], meter: 13, expand: { model.page = .vocal }, meters: model.meters, chooseDials: true) {
             Flow(spacing: 8 * u) {
                 Panel { HStack(spacing: 6 * u) { Knob(box: model[1351], label: "EQ FOCUS", low: "Warm", high: "Clear", showValue: false); Knob(box: model[1309], label: "DE-ESSER", low: "Soft", high: "Hard", showValue: false); Knob(box: model[1330], label: "PRESENCE", low: "0", high: "+12", showValue: false); Knob(box: model[1331], label: "AIR", low: "0", high: "+12", showValue: false) } }.grow(1)
                 VocalWindow(model: model, meters: model.meters).frame(minWidth: 262 * u).grow(1.4)
@@ -71,7 +71,7 @@ struct ChoirUnit: View {
     var expandable = true
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "CHOIR", style: .choir, power: model[1116], meter: 14, expand: expandable ? { model.page = .choir } : nil, meters: model.meters) {
+        RackUnit(title: "CHOIR", style: .choir, power: model[1116], meter: 14, expand: expandable ? { model.page = .choir } : nil, meters: model.meters, chooseDials: true) {
             Flow(spacing: 8 * u) {
                 Panel { VStack(spacing: 7 * u) { Picklist(box: model[1400], label: "CHOIR MODE", width: 190) { model.pickChoir($0) }; Slide(box: model[1401], label: "VOICES", width: 190); Picklist(box: model[1408], label: "CHARACTER", width: 190) } }.grow(0.6)
                 ChoirStage(model: model, meters: model.meters, voices: model[1401], width: model[1421], harmony: model[1410]).grow(1.4)
@@ -86,7 +86,7 @@ struct ReverbUnit: View {
     let model: RackModel
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "REVERB", style: .reverb, power: model[1114], meter: 12, expand: { model.page = .reverb }, meters: model.meters) {
+        RackUnit(title: "REVERB", style: .reverb, power: model[1114], meter: 12, expand: { model.page = .reverb }, meters: model.meters, chooseDials: true) {
             Flow(spacing: 8 * u) {
                 AlgorithmList(model: model, box: model[1200]).frame(minWidth: 186 * u, idealWidth: 186 * u, maxWidth: .infinity).grow(0.4)
                 Panel { HStack(spacing: 2 * u) { Knob(box: model[1204], label: "PRE-DELAY", size: 66); Knob(box: model[1205], label: "DECAY", size: 66); Knob(box: model[1206], label: "SIZE", size: 66); Knob(box: model[1209], label: "DAMPING", size: 66); Knob(box: model[1214], label: "MODULATION", size: 66) } }.grow(1)
@@ -104,7 +104,7 @@ struct DynamicsUnit: View {
     @State private var band = 0
     @Environment(\.u) private var u
     var body: some View {
-        RackUnit(title: "DYNAMICS", style: .dynamics, meter: 8, expand: { model.page = .dynamics }, meters: model.meters) {
+        RackUnit(title: "DYNAMICS", style: .dynamics, meter: 8, expand: { model.page = .dynamics }, meters: model.meters, chooseDials: true) {
             Flow(spacing: 8 * u) {
                 Panel("TRANSIENT", power: model[1108]) { HStack(spacing: 4 * u) { Knob(box: model[600], label: "ATTACK", size: 64); Knob(box: model[601], label: "SUSTAIN", size: 64) } }.grow(0.5)
                 Panel("MULTIBAND COMPRESSOR", power: model[1106]) { BandWindow(model: model, meters: model.meters, bands: model[400], selected: $band).frame(minWidth: 258 * u) }.grow(1.5)
